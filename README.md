@@ -13,6 +13,17 @@ Run the local server script in PowerShell:
 .\serve.ps1
 ```
 
+## Stages
+
+| # | Stage | Song | Boss |
+|---|---|---|---|
+| 1 | Moonlit Castle | 128 BPM | Dark Cat |
+| 2 | Ice Cave | 150 BPM, feint notes, slow section, FREEZE + speed-up finale | Ice Dog |
+
+Clearing a stage unlocks the next one (pick unlocked stages on the title screen).
+Jump straight to a stage for testing: `index.html?stage=2`.
+Stage data lives in `js/stages.js`; to add a stage, add a song in `js/audio.js`, a theme in `Stage.builders`, a boss, and one entry in `STAGES`.
+
 ## Screenshots
 
 | | |
