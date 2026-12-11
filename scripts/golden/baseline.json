@@ -1687,7 +1687,7 @@
           "text": {"en":["FEINT!","A bark = the beam switches lanes!"],"ja":["\u30d5\u30a7\u30a4\u30f3\u30c8\uff01","\u72ac\u304c\u5420\u3048\u305f\u3089\u30d3\u30fc\u30e0\u304c\u66f2\u304c\u308b\uff01"]}
         },
         {"bar":17.5,"fx":"banner","text":{"en":["SLOW...?","Big snowballs drift in"],"ja":["\u30b9\u30ed\u30fc\u2026\uff1f","\u5927\u304d\u306a\u96ea\u7389\u304c\u3086\u3063\u304f\u308a\u6765\u308b"]}},
-        {"bar":22,"fx":"freeze","text":{"en":["FREEZE!",""],"ja":["\u30d5\u30ea\u30fc\u30ba\uff01",""]}},
+        {"bar":22,"fx":"freeze","sfx":["freeze","howl"],"text":{"en":["FREEZE!",""],"ja":["\u30d5\u30ea\u30fc\u30ba\uff01",""]}},
         {"bar":23,"fx":"speedup","text":{"en":["SPEED UP!","Key change!"],"ja":["\u30b9\u30d4\u30fc\u30c9\u30a2\u30c3\u30d7\uff01","\u3053\u3053\u304b\u3089\u672c\u6c17\uff01"]}}
       ],
       "id": 2,
