@@ -1,0 +1,24 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>NSB golden capture</title>
+<style>
+  body { font: 12px/1.4 monospace; background: #111; color: #ddd; margin: 8px; }
+  iframe { width: 640px; height: 360px; border: 1px solid #333; display: block; margin: 4px 0; }
+  #st { color: #7ff; }
+  pre { white-space: pre; }
+</style>
+</head>
+<body>
+<!--
+  Golden data for the stage refactor (docs/STAGE_POLICY.md, phase 0).
+  Normally run through scripts/golden/golden.ps1; it can also be opened in a browser via serve.ps1:
+    http://localhost:8811/scripts/golden/capture.html
+  The game is loaded in iframes in virtual (frame-stepped) mode; nothing in js/ is changed.
+-->
+<div id="st">running...</div>
+<pre id="out" data-status="running"></pre>
+<script src="capture.js"></script>
+</body>
+</html>
