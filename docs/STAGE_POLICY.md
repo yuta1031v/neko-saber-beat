@@ -1,0 +1,187 @@
+# NEKO SABER BEAT! ステージ量産の方針(修正版)
+
+Claude と Antigravity の共同作業ルールです。この文書はエンジン担当(Claude)だけが編集します。
+
+## 0. 目的と原則
+- ゴールは STAGE100 です。1ステージは「曲・譜面・ボス」に、テーマとイベントを加えたものです。
+- Claude と Antigravity の編集が競合しないことを最優先します。
+- **ステージ追加では `stages/sNNN.js` を1つ足すだけにし、共有ファイルは編集しません。**
+- **ステージ1・2の挙動は、フェーズ0の前後で機械的に比べて変わらないことを確認します。**
+
+---
+
+## 1. ファイル構成(フェーズ0の後)
+
+```
+index.html            エンジンと stages/s001.js だけを静的に読む(以後は編集しない)
+js/                   エンジン(担当は Claude だけ)
+  audio.js            城の曲(組み込み)+ Snd.voices / Snd.registerSong
+  stage.js            城テーマ(組み込み)+ Theme.register
+  chars.js            猫ボス .glb(組み込み)+ Boss.register
+  events.js           banner / freeze / speedup(組み込み)+ Events.register
+  stages.js           StageKit(登録・動的読み込み・譜面ヘルパー)
+  game.js, fx.js, debug.js, glb_loader.js
+stages/
+  s001.js             ステージ1(組み込み素材を名前で指すだけ)
+  s002.js             ステージ2(氷の曲・氷テーマ・氷の犬を、このファイルで登録)
+  s003.js …           1ステージ = 1ファイル
+scripts/golden/       挙動が変わっていないか比べるツールと基準データ
+docs/STAGE_POLICY.md  この文書
+```
+
+- `stage_ice.js` と `boss_dog.js` の中身は s002.js に移し、2つのファイルは削除します。
+- 置き場所は小文字に統一し、`stages/s` + 3桁の番号 + `.js` とします。itch.io は大文字と小文字を区別するためです。
+
+---
+
+## 2. 組み込み素材
+次の素材は**全ステージ共通の土台**なので、ステージファイルには移しません。
+
+| 種類 | 名前 | 場所 | 理由 |
+|---|---|---|---|
+| 曲 | `castle` | audio.js の `castleBar` | チュートリアル、待機中、ファンファーレ、プロモでは、どのステージでもこの曲が鳴る(audio.js:157-161, :324) |
+| テーマ | `castle` | stage.js の `Stage.build` | 起動時に作られる基本の背景(stage.js:76-79) |
+| ボス | `cat` | chars.js(.glb) | プロモ、`?shot`、`?cover` でも使う(game.js:150, :913) |
+| イベント | `banner` / `freeze` / `speedup` | events.js | 汎用の演出。鳴らす効果音はステージ側のデータで指定する |
+| ノーツの種類 | `feint` / `slow` | game.js | 新しい種類はエンジン担当への依頼にする |
+
+- s001.js は `theme:'castle', song:'castle', boss:'cat'` と名前で指し、`castleChart` をそのまま持つだけにします。
+- s001.js は index.html で静的に読み込みます。起動時に同期で使えるようにするためです。
+- `seeded` / `picker` / `other` は `StageKit.rng` として、**今のコードをそのまま**移します。以後、内容は変えません。変える必要が出たら新しい名前で追加します。
+
+---
+
+## 3. ステージファイルの書き方
+
+```js
+/* stages/s003.js  担当: Claude */
+(function () {
+  'use strict';
+  const { define, rng, Snd, Theme, Boss, Events } = StageKit;
+  const V = Snd.voices;   // kick, snare, clap, hat, bass, pad, lead, bell, chime, riser, impact ...
+
+  // 曲:扱わない区間は false を返す(城の曲に任される)
+  Snd.registerSong('s003_desert', (g, t0, sec, i) => { /* ... */ return true; });
+
+  // テーマ:dispose は必須
+  Theme.register('s003_desert', (scene, S) => ({ group, fog, bg, hemi, torches: [], update(t, ph) {}, dispose() {} }));
+
+  // ボス:ノード名 Root > Body > Head / ArmL / ArmR / Tail を守る(Chars.Rig が動かすため)
+  Boss.register('s003_scorpion', { make: () => root, glow: 0xffaa33, dispose(root) {} });
+
+  // ステージ専用の CSS が必要なら注入する
+  StageKit.css('s003', '#sand.on { ... }');
+
+  define({
+    id: 3, theme: 's003_desert', song: 's003_desert', boss: 's003_scorpion', bossName: 'SAND SCORPION',
+    bpm: 140, app: 1.35, name: { en: 'DUNE', ja: '砂の丘' },
+    layout: [['intro', 4], ['verse', 8], ['break', 2], ['chorus', 12], ['end', 1]],
+    relic: [12, 13.6],
+    chart: (T0, SPB) => { /* rng.seeded(...) と rng.picker(...) を使う */ },
+    events: [{ bar: 22, fx: 'freeze', sfx: ['freeze'], text: { en: ['FREEZE!', ''], ja: ['フリーズ！', ''] } }],
+  });
+})();
+```
+
+**名前の決まり**
+- ステージで作った曲・テーマ・ボス・CSS には、`sNNN_` で始まる名前を付けます。
+- 同じ名前を2回登録するとエラーにします。
+- **他のステージの素材を直接使うことは禁止します。** 読み込まれていないと動かないためです。使い回したい素材は、エンジン担当が `js/lib/` に移してから使います。
+
+---
+
+## 4. 動的読み込み
+- `StageKit.load(n)` は `<script src="stages/sNNN.js?v=ビルド番号">` を差し込み、`define` されるまで待ちます。
+  - 結果はキャッシュします。
+  - `onerror` が出たら `null` を返し、そのステージは「まだない」とみなします。
+  - `import()` や `fetch` は使いません。
+- **マニフェストは持ちません。** 何番まであるかは「読み込みに成功した最大番号」で判断します。
+- `applyStage` は非同期にします。
+  - `await StageKit.load(n)` が終わってから切り替えます。読み込み中も音楽の小節は進め続けます。
+  - retry、ステージ選択、起動処理など、呼び出し元はすべて `await` で待つように直します。
+- リザルト画面に入ったら、次のステージ(n+1)を先読みします。読めなければ「次のステージなし」と同じ扱いです。
+- **セーブ**
+  - `save.unlocked` は**減らしません**。ファイルがない番号を指しているときは、画面上だけ読める最大番号にし、その状態は `store()` で保存しません。
+  - game.js:72 の、上限で値を削る処理は廃止します。
+- 動作環境
+  - serve.ps1:そのまま動きます。
+  - itch.io:zip に `stages/` を含め、`?v=` を付けます。
+  - file://:.glb の読み込みですでに動かないため、対象外とします(今と同じ)。
+
+---
+
+## 5. 登録口とメモリ
+
+| API | 中身 |
+|---|---|
+| `Snd.voices` | audio.js の中だけにある音の関数を、読み取り専用で外に出す |
+| `Snd.registerSong(name, fn)` | `SONGS[name] = fn`。今の `scheduleBar` が城の曲に任せる仕組みは変えない |
+| `Theme.register(name, build)` | 今の `Stage.builders` を改名し、`dispose` を必須にする。**残すのは城と表示中の1つだけ**で、切り替えたら前のテーマを破棄する |
+| `Boss.register(name, def)` | **使うときに作る**。buildActors で全部先に作る処理(game.js:150-156)を廃止する。切り替えたら、組み込みでない前のボスを破棄する |
+| `Events.register(fx, fn)` | freeze / speedup を events.js に移す。`howl` の直書き(game.js:206)はやめ、イベントの `sfx` で指定する |
+| `StageKit.css(id, text)` | ステージ専用の CSS を注入する。`#frost` は freeze の組み込み演出として style.css に残す |
+
+---
+
+## 6. フェーズ0の手順(Claude が1回で行う)
+1. **基準データを取る(コードを変える前)**
+   - `scripts/golden/` の取得ページで、ステージ1・2の全ノーツ(`t, lane, kind, app, from`)を JSON に書き出します。
+   - 仮想モード(`Snd.virtual`)で全小節分を進め、`Snd.log`(`b` と SFX)を JSON に書き出します。
+   - 対象はステージ1・2のプレイと、`?autopro=1` のプロモです。
+2. 組み替える(第1〜5節の内容)。
+3. **もう一度書き出して比べる**
+   - ノーツと音のログが**1件も違わないこと**を確認します。
+   - 違いがあればマージしません。スクリーンショットでの確認はしません。
+4. 完了の条件
+   - 基準データと一致する。
+   - `?stage=1`、`?stage=2`、プロモ、`?cover` が動く。
+   - コンソールにエラーが出ない。
+   - s003 のひな形(仮の曲・テーマ・ボス)を足しても、共有ファイルの差分が 0 であることを確認する。そのあとひな形は消す。
+5. README のステージ表を削除し、「`stages/` を見てください」という1行と、この文書へのリンクに置き換えます。
+
+**フェーズ0の間、Antigravity は `js/`、`index.html`、`css/`、`README.md`、`stages/`、`docs/` を一切触りません。** 新しい .glb ボスの制作など、`assets/` の中での作業は進めて構いません。
+
+---
+
+## 7. 並列作業の進め方
+
+**担当は、ステージ番号を10ずつのブロックで交互に分けます。** 序盤も終盤も、両者が難易度の流れに関われるようにするためです。
+
+| ブロック | 担当 |
+|---|---|
+| s003〜s010、s021〜s030、s041〜s050、s061〜s070、s081〜s090 | Claude |
+| s011〜s020、s031〜s040、s051〜s060、s071〜s080、s091〜s100 | Antigravity |
+
+- 担当表はこの文書に固定し、作業中には変えません。
+- 要素(曲・譜面・ボス)ごとの分担はしません。1ファイル構成では、2者が同じファイルを編集してしまうためです。
+
+**エンジン担当は Claude だけです。**
+- `js/`、`index.html`、`css/`、`scripts/golden/`、`docs/` を編集するのは Claude だけです。
+- Antigravity が新しいイベント、ノーツの種類、音の関数、共有素材を必要とするときは、GitHub Issue で依頼します。Claude が小さな PR で追加し、Antigravity はそれを取り込んでから使います。
+
+**作業フォルダとサーバー**
+
+| | フォルダ | ブランチ | serve.ps1 |
+|---|---|---|---|
+| Claude | `E:\ClaudeCode\neko-saber-beat` | `claude/…` | `-Port 8811` |
+| Antigravity | `E:\ClaudeCode\neko-saber-beat-ag`(git worktree) | `antigravity/…` | `-Port 8812` |
+
+ポートを分けると origin が別になり、localStorage(セーブ)が混ざりません。
+
+**main へのマージ**
+- 1ステージ、または1つのエンジン変更ごとにマージします。
+- 手順は `git pull --rebase origin main` → 基準データとの比較 → マージ、です。
+- ステージ1・2の基準データと一致しない変更は main に入れません。
+- 他者の担当ブロックのファイルは、たとえ1行でも編集しません。
+
+---
+
+## 8. フェーズ0の後で決めること(今は手を付けない)
+- `bossLv` をステージごとに持つ形にし、セーブキーを `nsb11_save_v3` に移行する(今は全ステージ共通で、game.js:79 と :667)。
+- ステージ選択 UI を100件に対応させる(今は1つずつ巡回する方式、game.js:747)。
+- 一度公開したステージ番号は変えない(途中に挿入しない)。
+- debug.js:3 の SPB 固定(ステージ2以降で譜面録音がずれる)を直す。
+
+---
+
+行番号はフェーズ0前の main(コミット 9e5c22e)時点のものです。
