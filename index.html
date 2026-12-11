@@ -1,0 +1,75 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="theme-color" content="#0b1238">
+<title>NEKO SABER BEAT!</title>
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+<div id="app">
+  <canvas id="gl"></canvas>
+  <canvas id="fx2d"></canvas>
+
+  <div id="hud" class="hide">
+    <div id="coins"><i class="coin-ico"></i><b id="coinVal">0</b></div>
+    <div id="bossbox">
+      <div id="bossName">BOSS LV.5</div>
+      <div id="bossBar"><div id="bossTrail"></div><div id="bossFill"></div><span id="bossPct">100%</span></div>
+      <div id="relics"><i class="slot"></i><i class="slot"></i><i class="slot"></i></div>
+    </div>
+    <div id="fever"><div class="hex"><b id="feverX">1x</b><i id="feverTxt">COMBO</i></div><div id="comboTxt"></div></div>
+    <button id="skipBtn" class="hide">SKIP</button>
+    <div id="guide" class="hide"></div>
+  </div>
+
+  <div id="pads" class="hide">
+    <div class="pad" data-lane="0"><span class="k">A&nbsp;&nbsp;&larr;</span></div>
+    <div class="pad" data-lane="1"><span class="k">S&nbsp;&nbsp;&darr;</span></div>
+    <div class="pad" data-lane="2"><span class="k">D&nbsp;&nbsp;&rarr;</span></div>
+  </div>
+
+  <div id="title" class="screen hide">
+    <div class="logo big"><span class="l1" data-t="NEKO SABER">NEKO SABER</span><span class="l2" data-t="BEAT!">BEAT!</span></div>
+    <div id="tagline" class="tag"></div>
+    <button id="playBtn" class="btn-main">PLAY</button>
+    <div id="ctrlHint" class="hint"></div>
+    <div class="row"><button id="langBtn" class="btn-s">EN / JA</button></div>
+    <div class="row" id="offRow"><button id="offMinus" class="btn-s">-</button><span id="offVal" class="hint">TIMING 0ms</span><button id="offPlus" class="btn-s">+</button></div>
+  </div>
+
+  <div id="relicPick" class="screen hide">
+    <div id="relicTitle" class="ptitle"></div>
+    <div id="cards"></div>
+  </div>
+
+  <div id="result" class="screen hide">
+    <div class="panel">
+      <div id="resTitle" class="ptitle"></div>
+      <div id="resSub" class="psub"></div>
+      <div id="resStats"></div>
+      <div id="treeTitle" class="ptitle small"></div>
+      <div id="tree"></div>
+      <div id="resHint" class="hint"></div>
+      <button id="retryBtn" class="btn-main"></button>
+      <div class="row"><button id="langBtn2" class="btn-s">EN / JA</button></div>
+    </div>
+  </div>
+
+  <div id="banner" class="hide"></div>
+  <div id="endLogo" class="hide"><div class="logo big"><span class="l1" data-t="NEKO SABER">NEKO SABER</span><span class="l2" data-t="BEAT!">BEAT!</span></div><div class="tag" id="endTag">PARRY THE BEAT!</div></div>
+  <div id="coverLogo" class="hide"><div class="logo"><span class="l1" data-t="NEKO SABER">NEKO SABER</span><span class="l2" data-t="BEAT!">BEAT!</span></div></div>
+  <div id="tapStart" class="screen hide"><button class="btn-main" id="tapStartBtn">PLAY 15s PROMO</button></div>
+  <div id="loading">LOADING...</div>
+</div>
+<script src="vendor/three.min.js"></script>
+<script src="js/glb_loader.js"></script>
+<script src="js/audio.js"></script>
+<script src="js/stage.js"></script>
+<script src="js/chars.js"></script>
+<script src="js/fx.js"></script>
+<script src="js/debug.js"></script>
+<script src="js/game.js"></script>
+</body>
+</html>
