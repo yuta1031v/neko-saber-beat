@@ -11,7 +11,8 @@
     nowait: Qs.get('nowait') === '1',
   };
   const V3 = THREE.Vector3;
-  const SPB = Snd.SPB, BAR = Snd.BAR, LX = Stage.LANE_X, JZ = Stage.JZ, CZ = Stage.CAT_Z, BZ = Stage.BOSS_Z;
+  let SPB = Snd.SPB, BAR = Snd.BAR; // change per stage (applyStage)
+  const LX = Stage.LANE_X, JZ = Stage.JZ, CZ = Stage.CAT_Z, BZ = Stage.BOSS_Z;
   let APP = 1.45, WIN_EX = 0.09, WIN_GOOD = 0.18, DBG = null;
   const APP_TUT = 2.1, BY = 1.5, CY = 1.7; // boss / cage lifted so the notes get more room
   const FEVER_STEPS = [1, 2, 4, 8, 16, 32, 64];
@@ -26,6 +27,7 @@
       stDmg: 'DAMAGE', stCombo: 'MAX COMBO', stCoin: 'COINS +', tree: (c) => `SKILL TREE  -  ${c} coins`,
       hint: 'Spend coins, then fight again. Your next run hits WAY harder!', retry: 'FIGHT AGAIN', next: (l) => `NEXT BOSS LV.${l}`,
       bossDown: 'BOSS DEFEATED!', help: 'HELP!', lv: 'Lv', max: 'MAX', promoTag: 'PARRY THE BEAT!',
+      nextStage: (n, nm) => `GO TO STAGE ${n}: ${nm}`, stage: (n, nm) => `STAGE ${n}  ${nm}`,
     },
     ja: {
       tag: 'ビートを弾き返せ！ボスを倒して姫を救え！', ctrl: '3つのパッドをタップ / A S D または ← ↓ →', play: 'プレイ', skip: 'スキップ',
@@ -35,6 +37,7 @@
       stDmg: 'ダメージ', stCombo: '最大コンボ', stCoin: '獲得コイン', tree: (c) => `スキルツリー  所持 ${c} コイン`,
       hint: 'コインで強化して再挑戦！次の周回は火力ケタ違い！', retry: 'もう一度戦う', next: (l) => `次のボス LV.${l}`,
       bossDown: 'ボス撃破！', help: 'たすけて！', lv: 'Lv', max: 'MAX', promoTag: 'ビートを弾き返せ！',
+      nextStage: (n, nm) => `ステージ${n}「${nm}」へ`, stage: (n, nm) => `ステージ${n}  ${nm}`,
     },
   };
   const RELICS = [
@@ -61,8 +64,13 @@
   const SAVE_KEY = new URLSearchParams(location.search).get('debug') === '1' ? 'nsb11_save_v2_dbg' : 'nsb11_save_v2';
   const PROMO_MODE = M.autopro || M.shot || M.cover || M.cap;
   const DEBUG = new URLSearchParams(location.search).get('debug') === '1' && !PROMO_MODE;
-  let save = { coins: 0, lv: { atk: 0, split: 0, coin: 0, guard: 0 }, bossLv: 5, runs: 0, lang: 'en', offset: 0 };
+  let save = { coins: 0, lv: { atk: 0, split: 0, coin: 0, guard: 0 }, bossLv: 5, runs: 0, lang: 'en', offset: 0, stage: 1, unlocked: 1 };
   if (!PROMO_MODE) { try { const s = JSON.parse(localStorage.getItem(SAVE_KEY) || 'null'); if (s && s.lv) save = Object.assign(save, s); } catch (e) { /* ignore */ } }
+  // ?stage=2 jumps straight to that stage (and unlocks it) - handy for testing on a phone
+  const NSTG = STAGES.length;
+  if (!PROMO_MODE && Qs.get('stage')) { const n = Math.max(1, Math.min(NSTG, parseInt(Qs.get('stage'), 10) || 1)); save.stage = n; save.unlocked = Math.max(save.unlocked || 1, n); }
+  save.stage = Math.max(1, Math.min(NSTG, save.stage || 1)); save.unlocked = Math.max(save.stage, Math.min(NSTG, save.unlocked || 1));
+  let STG = STAGES[0];
   const store = () => { if (!PROMO_MODE) try { localStorage.setItem(SAVE_KEY, JSON.stringify(save)); } catch (e) { /* ignore */ } };
   let lang = (Qs.get('lang') || save.lang || 'en') === 'ja' ? 'ja' : 'en';
   const T = () => TXT[lang];
@@ -107,14 +115,16 @@
     relicShown: false, relicPicked: false, tut: null, vic: null, introT: null, lastShoot: -9, lastPop: -9, popLock: 0,
     hpShown: 1, hpTrail: 1, buckets: [], bossHP: 1, bossMaxHP: 1, run: null, cursor: -1,
   };
-  let party = [], boss = null, princess = null, cage = null, models = null;
+  let party = [], boss = null, princess = null, cage = null, models = null, bosses = {}, bossGlow = null;
+  const BOSS_S = 2.45;
 
   function newRun() {
     G.run = { dmg: 0, coins: 0, maxCombo: 0, relics: [], guards: save.lv.guard * 2, hits: 0 };
     G.lockT = [0, 0, 0]; G.combo = 0; G.fever = 1; G.bossMaxHP = bossMax(save.bossLv); G.bossHP = G.bossMaxHP; G.hpShown = G.hpTrail = 1;
     G.relicShown = false; G.relicPicked = false; G.vic = null; G.victoryBar = null; G.notes = [];
     document.querySelectorAll('#relics .slot').forEach((s) => { s.className = 'slot'; s.innerHTML = ''; });
-    $('bossName').textContent = 'BOSS LV.' + save.bossLv;
+    $('bossName').textContent = STG.bossName + ' LV.' + save.bossLv;
+    G.evI = 0; G.enraged = 0; $('frost').classList.remove('on');
     updateFever(true);
   }
 
@@ -136,10 +146,16 @@
       glow.scale.set(0.8, 0.8, 1); scene.add(glow);
       return Object.assign({}, d, { root, rig, tip, glow, yaw0: d.yaw });
     });
-    boss = { root: models.boss, rig: null };
-    boss.root.position.set(0, BY, BZ); boss.root.scale.setScalar(2.45); scene.add(boss.root);
-    boss.rig = new Chars.Rig(boss.root, 'boss');
-    const bossGlow = FX.sprite(0x9a5cff); bossGlow.scale.set(9, 9, 1); bossGlow.position.set(0, 3.2, BZ - 0.8); bossGlow.material.opacity = 0.16; scene.add(bossGlow);
+    // one entry per boss; applyStage() shows the right one
+    bosses.cat = { root: models.boss, glow: 0x9a5cff };
+    bosses.dog = { root: Chars.makeDog(), glow: 0x5fd8ff };
+    Object.keys(bosses).forEach((k) => {
+      const b = bosses[k];
+      b.root.position.set(0, BY, BZ); b.root.scale.setScalar(BOSS_S); b.root.visible = false; scene.add(b.root);
+      b.rig = new Chars.Rig(b.root, 'boss');
+    });
+    boss = bosses.cat; boss.root.visible = true;
+    bossGlow = FX.sprite(0x9a5cff); bossGlow.scale.set(9, 9, 1); bossGlow.position.set(0, 3.2, BZ - 0.8); bossGlow.material.opacity = 0.16; scene.add(bossGlow);
     cage = Chars.makeCage(); cage.position.set(0, 7.5 + CY, BZ - 3.4); scene.add(cage);
     princess = { root: models.princess };
     princess.root.scale.setScalar(1.0); princess.root.position.set(0, -1.55, 0); cage.add(princess.root); cage.scale.setScalar(1.12);
@@ -147,12 +163,54 @@
     princess.vel = 0;
   }
   function resetActors() {
-    boss.root.visible = true; boss.root.position.set(0, BY, BZ); boss.root.rotation.set(0, 0, 0); boss.root.scale.setScalar(2.45);
+    Object.keys(bosses).forEach((k) => { bosses[k].root.visible = false; });
+    boss.root.visible = true; boss.root.position.set(0, BY, BZ); boss.root.rotation.set(0, 0, 0); boss.root.scale.setScalar(BOSS_S);
     boss.rig.cheer = 0;
     if (princess.root.parent !== cage) { cage.add(princess.root); }
     princess.root.position.set(0, -1.55, 0); princess.root.rotation.set(0, 0, 0); princess.root.scale.setScalar(1.0); princess.rig.cheer = 0;
     cage.visible = true; cage.position.set(0, 7.5 + CY, BZ - 3.4);
     party.forEach((p) => { p.rig.cheer = 0; p.root.rotation.y = p.yaw0; p.root.position.y = 0; });
+  }
+
+
+  // ------------------------------------------------------------------ stages (song / tempo / scenery / boss come from js/stages.js)
+  function applyStage(n) {
+    const next = STAGES[Math.max(1, Math.min(NSTG, n)) - 1];
+    const oldBar = BAR;
+    STG = next;
+    Snd.setTempo(STG.bpm); Snd.song = STG.song;
+    SPB = Snd.SPB; BAR = Snd.BAR; APP = STG.app;
+    // keep the music clock continuous: the next bar to schedule starts where the last scheduled one ended
+    if (G.musicOn && oldBar !== BAR) G.nextBar = Math.ceil(G.nextBar * oldBar / BAR - 1e-6);
+    Stage.setTheme(S, STG.theme);
+    if (boss && bosses[STG.boss] && boss !== bosses[STG.boss]) { boss.root.visible = false; boss = bosses[STG.boss]; }
+    if (boss) { boss.root.visible = true; bossGlow.material.color.setHex(boss.glow); }
+    renderer.setClearColor(S.themes[STG.theme].bg);
+    $('bossName').textContent = STG.bossName + ' LV.' + save.bossLv;
+    showStageBtn();
+  }
+  function showStageBtn() {
+    const b = $('stageBtn'); if (!b) return;
+    $('stageRow').classList.toggle('hide', (save.unlocked || 1) < 2);
+    b.textContent = T().stage(STG.id, STG.name[lang]);
+  }
+  // timed stage events (banners, FREEZE, SPEED UP)
+  function runStageEvents(t) {
+    const ev = STG.events;
+    while (G.evI < ev.length && t >= G.T0 + ev[G.evI].bar * BAR) {
+      const e = ev[G.evI++], tx = e.text ? e.text[lang] : null;
+      if (G.st !== 'battle' && G.st !== 'relic') continue;
+      const ban = tx ? tx[0] + (tx[1] ? '<small>' + tx[1] + '</small>' : '') : '';
+      if (e.fx === 'banner') showBanner(ban, 1.6);
+      else if (e.fx === 'freeze') {
+        showBanner(ban, 1.3); $('frost').classList.add('on'); Snd.play('freeze'); Snd.play('howl');
+        boss.rig.cheer = 1; G.shake = Math.max(G.shake, 0.3); FX2D.flash('#bff4ff', 0.35);
+      } else if (e.fx === 'speedup') {
+        $('frost').classList.remove('on'); boss.rig.cheer = 0; G.enraged = 1;
+        showBanner(ban, 1.3); FX2D.flash('#ffffff', 0.45); G.shake = Math.max(G.shake, 0.4);
+        FX.ring(new V3(0, 0.3, BZ), 0x8ff4ff, 9, 0.5); Snd.play('stomp');
+      }
+    }
   }
 
   // ------------------------------------------------------------------ clock & music
@@ -174,11 +232,8 @@
     if (G.victoryBar !== null && b >= G.victoryBar) return { s: b === G.victoryBar ? 'fanfare' : 'lounge', i: b };
     if (G.B0 === null || b < G.B0) return { s: G.st === 'result' ? 'lounge' : 'tut', i: b };
     const r = b - G.B0;
-    if (r < 4) return { s: 'intro', i: r };
-    if (r < 13) return { s: 'verse', i: r - 4 };
-    if (r < 15) return { s: 'break', i: r - 13 };
-    if (r < 31) return { s: 'chorus', i: r - 15 };
-    if (r === 31) return { s: 'end', i: 0 };
+    let acc = 0;
+    for (const [name, len] of STG.layout) { if (r < acc + len) return { s: name, i: r - acc }; acc += len; }
     return { s: 'lounge', i: r };
   }
   function scheduleMusic() {
@@ -191,30 +246,7 @@
   }
 
   // ------------------------------------------------------------------ charts
-  function buildChart(T0) {
-    const notes = []; let s = 777; const r = () => ((s = (s * 16807) % 2147483647) / 2147483647);
-    let last = 1, rep = 0;
-    const pick = () => { let l = Math.floor(r() * 3); if (l === last) { rep++; if (rep > 1) { l = (l + 1 + Math.floor(r() * 2)) % 3; rep = 0; } } else rep = 0; last = l; return l; };
-    const add = (bar, beat, lane) => notes.push({ t: T0 + (bar * 4 + beat) * SPB, lane, state: 0 });
-    const seq = [0, 1, 2, 1, 2, 1, 0, 1];
-    for (let b = 0; b < 4; b++) { add(b, 0, seq[(b * 2) % 8]); add(b, 2, seq[(b * 2 + 1) % 8]); }
-    for (let b = 4; b <= 12; b++) {
-      const beats = b === 12 ? [0, 1, 2] : [0, 1, 2, 3];
-      beats.forEach((bt) => { const l = pick(); add(b, bt, l); if ((b === 8 || b === 12) && bt === 0) add(b, bt, (l + 1 + Math.floor(r() * 2)) % 3); });
-    }
-    const PA = [0, 1, 1.5, 2, 3, 3.5], PB = [0, 0.5, 1, 2, 2.5, 3];
-    for (let b = 15; b <= 30; b++) {
-      const pat = b % 2 ? PA : PB;
-      pat.forEach((bt) => {
-        if (bt === 0 && (b === 22 || b === 30 || b === 26)) { add(b, 0, 0); add(b, 0, 1); add(b, 0, 2); return; }
-        const l = pick(); add(b, bt, l);
-        if (bt === 0 && b % 2 === 1) add(b, bt, (l + 1 + Math.floor(r() * 2)) % 3);
-      });
-    }
-    add(31, 0, 0); add(31, 0, 1); add(31, 0, 2);
-    notes.sort((a, b) => a.t - b.t);
-    return notes;
-  }
+  function buildChart(T0) { return STG.chart(T0, SPB); }
   function promoChart() {
     const n = [];
     [0, 1, 2, 0, 1, 2, 1].forEach((l, k) => n.push({ t: BAR + SPB * (k + 1), lane: l, state: 0, auto: true }));
@@ -260,6 +292,14 @@
     }
     v.used = true; v.g.visible = true; v.trail.mesh.visible = true; return v;
   }
+  // note colours: pink = normal, ice blue = feint (will swerve), white = slow snowball
+  const NOTE_COL = { normal: [0xff36b5, 0xff8be0, 0xff3fc0, 0x25003a], feint: [0x2fc4ff, 0xaef6ff, 0x3fb8ff, 0x002a4a], slow: [0xdff4ff, 0xffffff, 0xbfe8ff, 0x16365a] };
+  function paintNote(v, kind) {
+    const k = NOTE_COL[kind] ? kind : 'normal';
+    if (v.kind === k) return; v.kind = k;
+    const c = NOTE_COL[k];
+    v.glow.material.color.setHex(c[0]); v.body.material.color.setHex(c[1]); v.trail.mesh.material.color.setHex(c[2]); v.rim.material.color.setHex(c[3]);
+  }
   function freeVis(n) { if (n.vis) { n.vis.used = false; n.vis.g.visible = false; n.vis.trail.mesh.visible = false; n.vis = null; } }
   const NS = new V3(), NE = new V3();
   const wide = () => W / H >= 1.2;
@@ -276,11 +316,18 @@
     }
   }
   function notePos(n, t, out) {
-    const app = n.tut ? APP_TUT : APP;
+    const app = n.app || (n.tut ? APP_TUT : APP); // stage notes may carry their own speed (slow / fast)
     let p = 1 - (n.t - t) / app;
     if (n.wait && t > n.t) p = 1;
     NS.set(LX[n.lane] * 0.4, 3.0, BZ + 2.4); NE.set(LX[n.lane], 0.5, JZ);
-    if (p <= 1) { out.lerpVectors(NS, NE, p); out.y += Math.sin(Math.max(0, p) * Math.PI) * 0.15; }
+    if (p <= 1) {
+      out.lerpVectors(NS, NE, p); out.y += Math.sin(Math.max(0, p) * Math.PI) * (n.kind === 'slow' ? 0.9 : 0.15);
+      if (n.from !== undefined) { // feint: flies down another lane, then swerves into its real lane
+        const k0 = Math.min(1, Math.max(0, (p - 0.38) / 0.3)), k = k0 * k0 * (3 - 2 * k0);
+        const xf = LX[n.from] * (0.4 + 0.6 * Math.max(0, p));
+        out.x = xf + (out.x - xf) * k;
+      }
+    }
     else { out.copy(NE); out.z += (p - 1) * (JZ - NS.z); }
     return p;
   }
@@ -292,13 +339,13 @@
       const p = notePos(n, t, _v);
       if (p < 0) { freeVis(n); return; }
       if (!n.spawned) { n.spawned = true; if (t - G.lastShoot > 0.22) { G.lastShoot = t; boss.rig.attack(); FX.flash(new V3(LX[n.lane] * 0.28, 2.6, BZ + 2.4), 0xff4fc8, 1.3, 0.14, { alpha: 0.7 }); } }
-      if (!n.vis) n.vis = noteVis();
+      if (!n.vis) { n.vis = noteVis(); paintNote(n.vis, n.kind); if (n.kind === 'feint') Snd.play('bark'); }
       const v = n.vis; v.g.position.copy(_v);
       const waiting = n.wait && t > n.t;
       const pul = waiting ? 1.35 + 0.3 * Math.sin(t * 18) : 1;
       const grow = Math.min(1, 0.25 + p * 3);
       v.glow.scale.set(2.4 * pul * grow, 1.0 * pul * grow, 1); v.body.scale.set(grow * pul, grow * pul, grow);
-      const ns = noteScale(); v.g.scale.setScalar(ns); v.rim.scale.set(grow * pul, grow * pul, 1); v.edge.scale.set(grow * pul, grow * pul, 1);
+      const ns = noteScale() * (n.kind === 'slow' ? 1.3 : 1); v.g.scale.setScalar(ns); v.rim.scale.set(grow * pul, grow * pul, 1); v.edge.scale.set(grow * pul, grow * pul, 1);
       v.g.quaternion.copy(camera.quaternion);
       for (let k = 0; k < 8; k++) notePos(n, waiting ? t : t - k * 0.028, _tp[k]);
       v.trail.set(_tp, (u) => 0.5 * ns * (1 - u), camera.position);
@@ -572,6 +619,7 @@
     G.st = 'victory';
     G.victoryBar = G.nextBar;
     G.stop = 0.22; G.shake = 0.9;
+    $('frost').classList.remove('on');
     FX2D.flash('#ffffff', 0.85);
     FX.explosion(bossChest(), 1.6);
     Snd.play('explode'); Snd.play('fanfareSfx');
@@ -616,7 +664,11 @@
       party.forEach((p) => { p.root.rotation.y += (Math.PI * 0.0 + (p.lane - 1) * -0.35 - p.root.rotation.y) * Math.min(1, dt * 4); });
     }
     if (e > (G.promo ? 0.9 : 1.2) && !v.banner) { v.banner = true; showBanner(T().rescued + '<small>' + T().bossDown + '</small>', G.promo ? 1.2 : 2.8); }
-    if (!G.promo && e > 4.6 && !v.done) { v.done = true; save.bossLv++; endRun(true); }
+    if (!G.promo && e > 4.6 && !v.done) {
+      v.done = true; save.bossLv++;
+      if (STG.id < NSTG) { save.stage = STG.id + 1; save.unlocked = Math.max(save.unlocked || 1, save.stage); }
+      endRun(true);
+    }
   }
 
   // ------------------------------------------------------------------ results + skill tree
@@ -628,9 +680,13 @@
     $('resSub').textContent = killed ? T().rescued : T().close(pct);
     $('resStats').innerHTML = `<div><small>${T().stDmg}</small><b>${short(G.run.dmg)}</b></div><div><small>${T().stCombo}</small><b>${G.run.maxCombo}</b></div><div><small>${T().stCoin}</small><b>${short(G.run.coins)}</b></div>`;
     renderTree();
-    $('retryBtn').textContent = killed ? T().next(save.bossLv) : T().retry;
+    G.lastKilled = killed; $('retryBtn').textContent = retryLabel();
     $('resHint').textContent = T().hint;
     $('result').classList.remove('hide');
+  }
+  function retryLabel() {
+    const nx = save.stage !== STG.id ? STAGES[save.stage - 1] : null;
+    return G.lastKilled ? (nx ? T().nextStage(nx.id, nx.name[lang]) : T().next(save.bossLv)) : T().retry;
   }
   function renderTree() {
     $('treeTitle').textContent = T().tree(fmt(save.coins));
@@ -651,6 +707,7 @@
   function retry() {
     $('result').classList.add('hide');
     FX.clear(); FX2D.clear();
+    if (save.stage !== STG.id) { applyStage(save.stage); timers.length = 0; }
     resetActors(); newRun();
     $("pads").style.opacity = 1;
     G.victoryBar = null;
@@ -668,7 +725,8 @@
     $('app').classList.toggle('ja', lang === 'ja');
     $('tagline').textContent = T().tag; $('ctrlHint').textContent = T().ctrl; $('playBtn').textContent = T().play; $('skipBtn').textContent = T().skip;
     $('endTag').textContent = T().promoTag;
-    if (G.st === 'result') { renderTree(); $('retryBtn').textContent = T().retry; $('resHint').textContent = T().hint; }
+    if (G.st === 'result') { renderTree(); $('retryBtn').textContent = retryLabel(); $('resHint').textContent = T().hint; }
+    showStageBtn();
   }
   function toggleLang(e) { e.stopPropagation(); lang = lang === 'en' ? 'ja' : 'en'; save.lang = lang; store(); applyLang(); }
   $('langBtn').addEventListener('pointerdown', toggleLang); $('langBtn2').addEventListener('pointerdown', toggleLang);
@@ -683,6 +741,11 @@
   [['offMinus', -20], ['offPlus', 20]].forEach(([id, d]) => $(id).addEventListener('pointerdown', (e) => { e.stopPropagation(); save.offset = Math.max(-200, Math.min(200, (save.offset || 0) + d)); store(); showOffset(); }));
   showOffset();
   $('playBtn').addEventListener('pointerdown', (e) => { e.stopPropagation(); startGame(); });
+  // title: pick any unlocked stage (the scenery changes behind the title right away)
+  $('stageBtn').addEventListener('pointerdown', (e) => {
+    e.stopPropagation(); if (G.st !== 'title') return;
+    save.stage = save.stage % (save.unlocked || 1) + 1; store(); applyStage(save.stage); newRun(); Snd.play('card');
+  });
 
   // ------------------------------------------------------------------ promo (15s) & cover loop scripting
   function hpCurve(t) {
@@ -748,13 +811,18 @@
     if (G.st === 'battle' || G.st === 'tutorial' || G.st === 'relic') updateNotes(t);
     updateApproach(t);
     if (G.st === 'battle' && !G.promo && !G.cover) {
-      if (!G.relicShown && t >= G.T0 + 13 * BAR - 0.15) showRelic();
+      if (!G.relicShown && t >= G.T0 + STG.relic[0] * BAR - 0.15) showRelic();
       if (G.bossHP <= 0) startVictory();
-      else if (t > G.T0 + 32 * BAR + 0.6 && G.notes.every((n) => n.state !== 0)) endRun(false);
+      else if (t > G.T0 + STG.bars * BAR + 0.6 && G.notes.every((n) => n.state !== 0)) endRun(false);
+    }
+    if ((G.st === 'battle' || G.st === 'relic') && !G.promo && !G.cover) {
+      runStageEvents(t);
+      // enraged boss (stage finale) swells a little
+      if (!G.vic) { const k = G.enraged ? 1.12 : 1; boss.root.scale.setScalar(boss.root.scale.x + (BOSS_S * k - boss.root.scale.x) * Math.min(1, dt * 4)); }
     }
     if (G.st === 'relic') {
       if (!G.promo) {
-        if (!G.relicPicked && t >= G.T0 + 15 * BAR - 0.35) pickRelic(1);
+        if (!G.relicPicked && t >= G.T0 + STG.relic[1] * BAR - 0.35) pickRelic(1);
         if (G.bossHP <= 0) startVictory();
       }
     }
@@ -842,6 +910,7 @@
     resize();
     await buildActors();
     $('loading').classList.add('hide');
+    applyStage(PROMO_MODE || M.view ? 1 : save.stage);
     applyLang(); newRun();
     if (M.view === 'models') { startViewer(); return; }
     const virtual = M.cap || M.shot || M.t !== null;
