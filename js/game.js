@@ -494,7 +494,7 @@
     G.run.dmg += dmg;
     if (G.promo) {
       // promo: HP follows a scripted curve so the 15s story lands on time
-    } else if (!G.cover) G.bossHP = Math.max(0, G.bossHP - dmg);
+    } else if (!G.cover) G.bossHP = Math.max(G.noKill ? G.bossMaxHP * 0.01 : 0, G.bossHP - dmg); // noKill: debug "boss never dies"
     boss.rig.hit(); boss.rig.recoil = Math.min(0.8, boss.rig.recoil + 0.35);
     G.shake = Math.max(G.shake, crit ? 0.22 : 0.12);
     if (crit && G.t - (G.lastImpactFx || -9) > 0.12) { G.lastImpactFx = G.t; FX.flash(at, 0xffd060, 1.6, 0.12, { alpha: 0.6 }); }
@@ -966,6 +966,11 @@
       getApp: () => APP,
       setApp: (v) => { APP = v; },
       setWin: (ex, gd) => { if (ex !== null) WIN_EX = ex; if (gd !== null) WIN_GOOD = gd; },
+      // stage test-play: every existing stage file (probes stages/s001..s100; missing ones just 404)
+      stages: async () => (await Promise.all(Array.from({ length: 100 }, (_, i) => StageKit.load(i + 1)))).filter(Boolean).map((s) => ({ id: s.id, name: s.name[lang] })),
+      stageId: () => STG.id,
+      setStage: (n) => { if (!StageKit.get(n)) return false; save.stage = n; save.unlocked = Math.max(save.unlocked || 1, n); store(); applyStage(n); return true; },
+      setNoKill: (v) => { G.noKill = !!v; },
       restart: () => {
         $('title').classList.add('hide'); $('result').classList.add('hide'); $('relicPick').classList.add('hide'); $('guide').classList.add('hide'); $('skipBtn').classList.add('hide');
         if (!G.musicOn) startMusic();

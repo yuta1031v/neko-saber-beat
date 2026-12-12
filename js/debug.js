@@ -1,6 +1,6 @@
 /* debug / chart tuning panel: only active with ?debug=1 */
 window.NSBDebug = function (A) {
-  const { G, Snd } = A, SPB = Snd.SPB, KEY = 'nsb11_dbg_chart';
+  const { G, Snd } = A, KEY = 'nsb11_dbg_chart'; // Snd.SPB is read when used: it changes with the stage
   const st = { auto: false, metro: false, rec: false, useCustom: false, errs: [], chart: [], nextClick: 0 };
   try { st.chart = JSON.parse(localStorage.getItem(KEY) || '[]'); } catch (e) { /* ignore */ }
   const el = document.createElement('div');
@@ -9,6 +9,8 @@ window.NSBDebug = function (A) {
   const row = (h) => '<div style="display:flex;gap:4px;align-items:center;flex-wrap:wrap">' + h + '</div>';
   const slider = (id, label, min, max, step, v) => `<div>${label}: <b id="${id}V">${v}</b><input id="${id}" type="range" min="${min}" max="${max}" step="${step}" value="${v}" style="width:100%"></div>`;
   el.innerHTML = '<b>DEBUG</b> <button id="dHide">隠す</button><div id="dBody">'
+    + '<b>ステージ</b>' + row('<select id="dStg" style="flex:1;min-width:0;font:12px Meiryo,sans-serif"><option>読込中…</option></select><button id="dGo">開始</button>')
+    + row('<label><input id="dNoKill" type="checkbox">ボス無敵（曲を最後まで）</label>') + '<hr>'
     + row('<button id="dStart">曲を最初から</button><button id="dStop">停止</button>')
     + slider('dOff', 'ずれ補正 ms', -200, 200, 5, A.getOffset())
     + slider('dApp', 'ノーツ到達秒（小=速い）', 0.7, 2.5, 0.05, A.getApp())
@@ -37,6 +39,13 @@ window.NSBDebug = function (A) {
   bind('dGd', (v) => A.setWin(null, v / 1000));
   const stopRec = () => { if (!st.rec) return; st.rec = false; $('dRec').textContent = '録音開始'; st.chart.sort((a, b) => a[0] - b[0]); persist(); };
   $('dHide').onclick = () => { const b = $('dBody'); b.hidden = !b.hidden; $('dHide').textContent = b.hidden ? '開く' : '隠す'; el.style.width = b.hidden ? 'auto' : '230px'; };
+  // stage test-play: pick any existing stage (locked or not) and start it at once
+  A.stages().then((list) => {
+    $('dStg').innerHTML = list.map((s) => `<option value="${s.id}">${s.id}  ${s.name}</option>`).join('');
+    $('dStg').value = A.stageId();
+  });
+  $('dGo').onclick = () => { stopRec(); st.errs = []; if (A.setStage(+$('dStg').value)) A.restart(); };
+  $('dNoKill').onchange = () => A.setNoKill($('dNoKill').checked);
   $('dStart').onclick = () => { stopRec(); st.errs = []; A.restart(); };
   $('dStop').onclick = () => { stopRec(); A.stop(); };
   $('dAuto').onchange = () => { st.auto = $('dAuto').checked; G.notes.forEach((n) => { n.auto = st.auto; }); };
@@ -71,11 +80,11 @@ window.NSBDebug = function (A) {
   }
   return {
     st,
-    chart(T0) { return st.useCustom || st.rec ? (st.rec ? [] : st.chart.map(([b, l]) => ({ t: T0 + b * SPB, lane: l, state: 0 }))) : null; },
+    chart(T0) { return st.useCustom || st.rec ? (st.rec ? [] : st.chart.map(([b, l]) => ({ t: T0 + b * Snd.SPB, lane: l, state: 0 }))) : null; },
     onNotes(notes) { if (st.auto) notes.forEach((n) => { n.auto = true; }); },
     onPress(lane, t) {
       if (!st.rec || G.st !== 'battle') return;
-      const beat = Math.round((t - G.T0) / SPB * 4) / 4; // snap to 16th notes
+      const beat = Math.round((t - G.T0) / Snd.SPB * 4) / 4; // snap to 16th notes
       if (beat >= 0 && !st.chart.some((n) => n[0] === beat && n[1] === lane)) { st.chart.push([beat, lane]); info(); }
     },
     onJudge(ms) {
@@ -87,6 +96,7 @@ window.NSBDebug = function (A) {
       if (st.rec && G.st === 'result') stopRec();
       if (!st.metro || !G.musicOn || !Snd.ctx) return;
       const now = Snd.ctx.currentTime - Snd.musicT0;
+      const SPB = Snd.SPB;
       if (st.nextClick * SPB < now) st.nextClick = Math.ceil(now / SPB);
       while (st.nextClick * SPB < now + 0.2) { click(Snd.musicT0 + st.nextClick * SPB, st.nextClick % 4 === 0); st.nextClick++; }
     },
