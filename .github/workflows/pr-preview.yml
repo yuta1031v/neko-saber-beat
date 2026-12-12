@@ -1,10 +1,11 @@
 # When a PR is opened, updated, reopened or closed, ask pages.yml (on main) to rebuild the site,
 # so the PR's playable copy at /pr/<number>/ appears, updates or disappears.
-# This job checks out nothing and runs nothing from the PR.
+# Uses pull_request (GitHub blocks pull_request_target on public repositories by default).
+# This job checks out nothing and runs nothing from the PR; PRs from forks get a read-only token and are skipped.
 name: pr-preview
 
 on:
-  pull_request_target:
+  pull_request:
     types: [opened, synchronize, reopened, closed]
 
 permissions:
