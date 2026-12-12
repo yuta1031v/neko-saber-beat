@@ -2,7 +2,7 @@
 # so a stage can be tried on a phone before it is merged (docs/LOOP.md).
 # Needs Settings > Pages > Source = "GitHub Actions".
 # Runs only on main (the github-pages environment lets only main deploy). A PR does not deploy by itself:
-# pr-preview.yml asks this workflow to run again, and every run copies all open PRs.
+# pr-preview.yml (on pull_request) asks this workflow to run again, and every run copies all open PRs.
 # Only the PRs' files are copied (nothing from a PR is executed here); PRs from forks are skipped.
 name: pages
 
