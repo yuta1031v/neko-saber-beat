@@ -43,13 +43,26 @@ jobs:
           git archive HEAD -- . ':!.github' | tar -x -C _site
           gh pr list --repo "$REPO" --state open --limit 50 --json number,headRefName,isCrossRepository \
             --jq '.[] | select(.isCrossRepository | not) | "\(.number) \(.headRefName)"' > prs.txt
+          # a PR preview = the latest main + only the files that PR changes
+          # (so a stage PR cut before an engine fix still gets the fix)
           while read -r num ref; do
             [ -z "$num" ] && continue
             git fetch --depth 1 origin "refs/heads/$ref" || { echo "skip PR $num ($ref)"; continue; }
-            mkdir -p "_site/pr/$num"
-            git archive FETCH_HEAD -- . ':!.github' ':!promo' ':!scripts' ':!docs' | tar -x -C "_site/pr/$num"
+            d="_site/pr/$num"; mkdir -p "$d"
+            git archive HEAD -- . ':!.github' ':!promo' ':!scripts' ':!docs' | tar -x -C "$d"
+            gh pr view "$num" --repo "$REPO" --json files --jq '.files[].path' | while read -r f; do
+              case "$f" in .github/*|promo/*|scripts/*|docs/*) continue ;; esac
+              if git cat-file -e "FETCH_HEAD:$f" 2>/dev/null; then mkdir -p "$d/$(dirname "$f")"; git show "FETCH_HEAD:$f" > "$d/$f"; else rm -f "$d/$f"; fi
+              echo "  PR $num: $f"
+            done
             echo "PR $num ($ref) -> /pr/$num/"
           done < prs.txt
+          # cache busting: phones keep Pages files for 10 minutes, so every build gets new script / stage URLs
+          v="${GITHUB_RUN_ID}"
+          find _site -name index.html -not -path '*/promo/*' | while read -r h; do
+            sed -i -E "s#(src=\"(js|vendor|stages)/[^\"?]+\.js)\"#\1?v=$v\"#g; s#(href=\"css/[^\"?]+\.css)\"#\1?v=$v\"#g" "$h"
+          done
+          find _site -path '*/js/stages.js' | while read -r s; do sed -i "s/const VERSION = '[^']*';/const VERSION = '$v';/" "$s"; done
 
       - uses: actions/upload-pages-artifact@v3
         with:
