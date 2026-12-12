@@ -968,8 +968,8 @@
       getApp: () => APP,
       setApp: (v) => { APP = v; },
       setWin: (ex, gd) => { if (ex !== null) WIN_EX = ex; if (gd !== null) WIN_GOOD = gd; },
-      // stage test-play: every existing stage file (probes stages/s001..s100; missing ones just 404)
-      stages: async () => (await Promise.all(Array.from({ length: 100 }, (_, i) => StageKit.load(i + 1)))).filter(Boolean).map((s) => ({ id: s.id, name: s.name[lang] })),
+      // stage test-play: every existing stage (called only when the panel's stage list is first opened)
+      stages: async () => (await StageKit.ids()).map((n) => StageKit.get(n)).map((s) => ({ id: s.id, name: s.name[lang] })),
       stageId: () => STG.id,
       setStage: (n) => { if (!StageKit.get(n)) return false; save.stage = n; save.unlocked = Math.max(save.unlocked || 1, n); store(); applyStage(n); return true; },
       setNoKill: (v) => { G.noKill = !!v; },

@@ -91,9 +91,26 @@
     return scene;
   }
 
+  /* The Pages build (.github/workflows/pages.yml) also publishes every .glb as a gzipped .glb.gz (about 1/6 the size;
+     Pages does not compress .glb itself) and sets GZ = true. The browser unzips it (DecompressionStream);
+     on an older browser, or if anything about the .gz fails, the plain .glb is read instead. */
+  const GZ = false;
+  const fetchBuf = (url) => fetch(url).then((r) => { if (!r.ok) throw new Error(url + ' ' + r.status); return r.arrayBuffer(); });
+  async function fetchGLB(url) {
+    if (GZ && typeof DecompressionStream === 'function') {
+      try {
+        const buf = await fetchBuf(url + '.gz');
+        const b = new Uint8Array(buf, 0, 2);
+        if (b[0] !== 0x1f || b[1] !== 0x8b) return buf; // already unzipped on the way (Content-Encoding)
+        return await new Response(new Blob([buf]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer();
+      } catch (e) { console.warn('glb.gz failed, reading the plain file', e); }
+    }
+    return fetchBuf(url);
+  }
+
   class GLTFLoader {
     load(url, onLoad, _p, onError) {
-      fetch(url).then((r) => { if (!r.ok) throw new Error(url + ' ' + r.status); return r.arrayBuffer(); })
+      fetchGLB(url)
         .then((buf) => { const { json, bin } = parseGLB(buf); onLoad({ scene: build(json, bin), json }); })
         .catch((e) => { if (onError) onError(e); else console.error(e); });
     }
