@@ -4,7 +4,29 @@
 (function () {
   'use strict';
   let BPM = 128, SPB = 60 / BPM, BAR = SPB * 4;
-  const mtof = (m) => 440 * Math.pow(2, (m - 69) / 12);
+  let REC = null; // while a bar is scheduled: every pitch the song asks for (see noteHarmony)
+  const mtof = (m) => { if (REC) REC.push(m); return 440 * Math.pow(2, (m - 69) / 12); };
+  const hz = (m) => 440 * Math.pow(2, (m - 69) / 12);
+
+  /* harmony tracker: each scheduled bar records the pitch classes it plays (bass counts more), so the pitched attack
+     sfx (kiiin / split / zap / coin) land on notes of the chord that is playing, in every stage's song. With no bar
+     known (menus, the golden sfx renders) the sfx keep their original fixed pitches. */
+  function noteHarmony(g, t0, ms) {
+    if (!ms.length) return;
+    const w = new Array(12).fill(0);
+    ms.forEach((m) => { w[((Math.round(m) % 12) + 12) % 12] += m < 55 ? 3 : 1; });
+    const pcs = [...Array(12).keys()].filter((p) => w[p] > 0).sort((a, b) => w[b] - w[a]).slice(0, 3);
+    g.harm = (g.harm || []).filter((h) => h.t0 !== t0).concat({ t0, pcs }).sort((a, b) => a.t0 - b.t0).slice(-16);
+  }
+  // midi note of the chord tone of rank r (0 = strongest) nearest to the target note, or null
+  function chordNote(g, t, target, r) {
+    const hs = g.harm || [];
+    let h = null;
+    for (let k = hs.length - 1; k >= 0; k--) if (hs[k].t0 <= t + 0.02) { h = hs[k]; break; }
+    if (!h || t - h.t0 > 4) return null;
+    const pc = h.pcs[r % h.pcs.length], d = (((pc - target) % 12) + 12) % 12;
+    return target + (d > 6 ? d - 12 : d);
+  }
 
   // ---------------------------------------------------------------- graph per context
   function makeGraph(ctx) {
@@ -156,8 +178,11 @@
   /* section names: tut, intro, verse, build, break, chorus, end, lounge, pIntro, fanfare, logo */
   function scheduleBar(g, t0, sec, i, song) {
     const fn = SONGS[song || Snd.song];
-    if (fn && fn(g, t0, sec, i)) return;
-    castleBar(g, t0, sec, i);
+    REC = [];
+    try {
+      if (!(fn && fn(g, t0, sec, i))) { REC = []; castleBar(g, t0, sec, i); }
+      noteHarmony(g, t0, REC);
+    } finally { REC = null; }
   }
   function castleBar(g, t0, sec, i) {
     const ch = PROG[i % 4], s16 = SPB / 4;
@@ -241,8 +266,12 @@
   // ---------------------------------------------------------------- SFX
   const SFX = {
     kiiin(g, t, a) { // a: {lane, ex}
-      const c = g.ctx, f0 = 1250 + (a && a.lane ? a.lane * 90 : 0);
-      [[1, 0.42, 0.22], [2.76, 0.3, 0.14], [5.4, 0.2, 0.09], [8.93, 0.12, 0.06]].forEach(([r, d, v]) => {
+      const c = g.ctx, lane = a && a.lane ? a.lane : 0, m = chordNote(g, t, 88 + lane, lane);
+      const f0 = m === null ? 1250 + lane * 90 : hz(m);
+      // in a song: harmonic partials on a chord tone (left = root, centre / right = the next chord tones)
+      const parts = m === null ? [[1, 0.42, 0.22], [2.76, 0.3, 0.14], [5.4, 0.2, 0.09], [8.93, 0.12, 0.06]]
+        : [[1, 0.42, 0.22], [2, 0.3, 0.12], [3, 0.2, 0.07], [4, 0.12, 0.04]];
+      parts.forEach(([r, d, v]) => {
         const o = osc(c, 'sine', f0 * r, t, t + d + 0.05), e = env(c, t, 0.001, d, v, 0.001);
         o.connect(e); e.connect(g.sfx); e.connect(g.verbIn);
       });
@@ -250,14 +279,14 @@
       n.connect(hp); hp.connect(e); e.connect(g.sfx);
       const s = osc(c, 'sawtooth', 2600, t, t + 0.16); s.frequency.exponentialRampToValueAtTime(7000, t + 0.14);
       const bp = filt(c, 'bandpass', 5000, 4), se = env(c, t, 0.002, 0.14, 0.12, 0.01); s.connect(bp); bp.connect(se); se.connect(g.sfx);
-      if (a && a.ex) { bell(g, t + 0.02, 100, 0.5, 0.3); }
+      if (a && a.ex) { const mb = chordNote(g, t, 100, 0); bell(g, t + 0.02, mb === null ? 100 : mb, 0.5, 0.3); }
     },
     zap(g, t) {
       const c = g.ctx, n = noiseSrc(g, t, 0.36), bp = filt(c, 'bandpass', 2000, 6);
       let s = 3; const r = () => ((s = (s * 48271) % 2147483647) / 2147483647);
       for (let k = 0; k < 20; k++) bp.frequency.setValueAtTime(800 + r() * 5000, t + k * 0.017);
       const e = env(c, t, 0.002, 0.33, 0.9, 0.01); n.connect(bp); bp.connect(e); e.connect(g.sfx);
-      const b = osc(c, 'square', 70, t, t + 0.3), be = env(c, t, 0.002, 0.25, 0.12, 0.01), lp = filt(c, 'lowpass', 900);
+      const mr = chordNote(g, t, 37, 0), b = osc(c, 'square', mr === null ? 70 : hz(mr), t, t + 0.3), be = env(c, t, 0.002, 0.25, 0.12, 0.01), lp = filt(c, 'lowpass', 900);
       b.connect(lp); lp.connect(be); be.connect(g.sfx);
     },
     laser(g, t) {
@@ -267,8 +296,11 @@
       const se = env(c, t, 0.002, 0.3, 0.5, 0.01); sub.connect(se); se.connect(g.sfx);
     },
     split(g, t) {
-      [1568, 1976, 2637].forEach((f, k) => {
-        const c = g.ctx, tt = t + k * 0.035, o = osc(c, 'square', f, tt, tt + 0.1); o.frequency.exponentialRampToValueAtTime(f * 1.5, tt + 0.08);
+      // in a song: three chord tones rising an octave, else the original E-major sweep
+      const ms = [91, 95, 100].map((m, k) => chordNote(g, t, m, k)), inKey = ms[0] !== null;
+      const fs = inKey ? ms.map(hz).sort((x, y) => x - y) : [1568, 1976, 2637];
+      fs.forEach((f, k) => {
+        const c = g.ctx, tt = t + k * 0.035, o = osc(c, 'square', f, tt, tt + 0.1); o.frequency.exponentialRampToValueAtTime(f * (inKey ? 2 : 1.5), tt + 0.08);
         const e = env(c, tt, 0.002, 0.08, 0.07, 0.01); o.connect(e); e.connect(g.sfx);
       });
     },
@@ -279,7 +311,9 @@
     },
     coin(g, t) {
       const c = g.ctx;
-      [[1976, 0], [2637, 0.05]].forEach(([f, d]) => { const o = osc(c, 'square', f, t + d, t + d + 0.12), e = env(c, t + d, 0.001, 0.1, 0.045, 0.01); o.connect(e); e.connect(g.sfx); });
+      const m1 = chordNote(g, t, 95, 0); let m2 = chordNote(g, t, 100, 1);
+      if (m1 !== null) while (m2 <= m1) m2 += 12; // second blip always above the first
+      (m1 === null ? [[1976, 0], [2637, 0.05]] : [[hz(m1), 0], [hz(m2), 0.05]]).forEach(([f, d]) => { const o = osc(c, 'square', f, t + d, t + d + 0.12), e = env(c, t + d, 0.001, 0.1, 0.045, 0.01); o.connect(e); e.connect(g.sfx); });
     },
     miss(g, t) {
       const c = g.ctx, o = osc(c, 'sine', 420, t, t + 0.5); o.frequency.exponentialRampToValueAtTime(160, t + 0.45);
