@@ -90,7 +90,7 @@
     // load
     st('stage ' + n + ': load');
     const errs = []; errs.warn = [];
-    try { localStorage.removeItem('nsb11_save_v2'); } catch (e) { /* ignore */ }
+    try { localStorage.removeItem('nsb11_save_v2'); localStorage.removeItem('nsb11_save_v3'); } catch (e) { /* ignore */ }
     let fr;
     try { fr = await frame('stage=' + n + '&t=0&lang=en&norender=1', errs); } catch (e) { R.err.push(e.message); R.err.push(...errs); return R; }
     const w = fr.w, G = w.NSB.G, S = w.Snd;

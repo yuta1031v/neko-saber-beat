@@ -9,7 +9,7 @@ window.NSBDebug = function (A) {
   const row = (h) => '<div style="display:flex;gap:4px;align-items:center;flex-wrap:wrap">' + h + '</div>';
   const slider = (id, label, min, max, step, v) => `<div>${label}: <b id="${id}V">${v}</b><input id="${id}" type="range" min="${min}" max="${max}" step="${step}" value="${v}" style="width:100%"></div>`;
   el.innerHTML = '<b>DEBUG</b> <button id="dHide">隠す</button> <button id="dTitle">タイトルへ</button><div id="dBody">'
-    + row('<button id="dReset">強さリセット</button><span style="opacity:.7">強化・コイン・ボスLvを最初に</span>')
+    + row('<button id="dReset">強さリセット</button><span style="opacity:.7">このステージの強化・コイン・★を最初に</span>')
     + '<b>ステージ</b>' + row('<select id="dStg" style="flex:1;min-width:0;font:12px Meiryo,sans-serif"><option>読込中…</option></select><button id="dGo">開始</button>')
     + row('<label><input id="dNoKill" type="checkbox">ボス無敵（曲を最後まで）</label>') + '<hr>'
     + row('<button id="dStart">曲を最初から</button><button id="dStop">停止</button>')
@@ -62,7 +62,7 @@ window.NSBDebug = function (A) {
   if (window.innerWidth < 600) $('dHide').onclick(); // phone: start folded (tap 開く to use it)
   else loadList(); // PC: the panel starts open
   $('dTitle').onclick = () => { stopRec(); A.toTitle(); };
-  $('dReset').onclick = () => { if (!confirm('強化・コイン・ボスLv を最初に戻します（ステージ解放と言語・ずれ補正はそのまま）')) return; stopRec(); A.resetPower(); A.toTitle(); };
+  $('dReset').onclick = () => { if (!confirm('このステージの強化・コイン・★選択を最初に戻します（クリア済み★・他のステージ・言語・ずれ補正はそのまま）')) return; stopRec(); A.resetPower(); A.toTitle(); };
   $('dStart').onclick = () => { stopRec(); st.errs = []; A.restart(); };
   $('dStop').onclick = () => { stopRec(); A.stop(); };
   $('dAuto').onchange = () => { st.auto = $('dAuto').checked; G.notes.forEach((n) => { n.auto = st.auto; }); };
