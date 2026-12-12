@@ -8,7 +8,7 @@ window.NSBDebug = function (A) {
   el.style.cssText = 'position:fixed;left:6px;top:70px;z-index:99;width:230px;padding:8px;border-radius:8px;background:rgba(0,0,0,.82);color:#fff;font:12px/1.6 Meiryo,sans-serif;max-height:70vh;overflow:auto;touch-action:pan-y'; // pan-y: the page turns touch scrolling off; the panel needs it
   const row = (h) => '<div style="display:flex;gap:4px;align-items:center;flex-wrap:wrap">' + h + '</div>';
   const slider = (id, label, min, max, step, v) => `<div>${label}: <b id="${id}V">${v}</b><input id="${id}" type="range" min="${min}" max="${max}" step="${step}" value="${v}" style="width:100%"></div>`;
-  el.innerHTML = '<b>DEBUG</b> <button id="dHide">隠す</button><div id="dBody">'
+  el.innerHTML = '<b>DEBUG</b> <button id="dHide">隠す</button> <button id="dTitle">タイトルへ</button><div id="dBody">'
     + '<b>ステージ</b>' + row('<select id="dStg" style="flex:1;min-width:0;font:12px Meiryo,sans-serif"><option>読込中…</option></select><button id="dGo">開始</button>')
     + row('<label><input id="dNoKill" type="checkbox">ボス無敵（曲を最後まで）</label>') + '<hr>'
     + row('<button id="dStart">曲を最初から</button><button id="dStop">停止</button>')
@@ -27,7 +27,8 @@ window.NSBDebug = function (A) {
   const $ = (id) => el.querySelector('#' + id);
   ['pointerdown', 'keydown'].forEach((t) => el.addEventListener(t, (e) => e.stopPropagation()));
   // buttons must not keep focus, otherwise Space / arrows would act on them
-  el.addEventListener('click', (e) => { if (e.target.blur) e.target.blur(); });
+  // (not the <select>: blurring it on click closes its picker at once, which made the stage list unusable on phones)
+  el.addEventListener('click', (e) => { if (e.target.tagName !== 'SELECT' && e.target.blur) e.target.blur(); });
   el.addEventListener('change', (e) => { if (e.target.blur) e.target.blur(); });
   const info = () => { $('dInfo').textContent = '自作譜面: ' + st.chart.length + ' ノーツ' + (st.rec ? ' （録音中: A/S/D で叩く）' : ''); };
   const persist = () => { localStorage.setItem(KEY, JSON.stringify(st.chart)); $('dText').value = JSON.stringify(st.chart); info(); };
@@ -47,6 +48,7 @@ window.NSBDebug = function (A) {
   $('dGo').onclick = () => { stopRec(); st.errs = []; if (A.setStage(+$('dStg').value)) A.restart(); };
   $('dNoKill').onchange = () => A.setNoKill($('dNoKill').checked);
   if (window.innerWidth < 600) $('dHide').onclick(); // phone: start folded (tap 開く to use it)
+  $('dTitle').onclick = () => { stopRec(); A.toTitle(); };
   $('dStart').onclick = () => { stopRec(); st.errs = []; A.restart(); };
   $('dStop').onclick = () => { stopRec(); A.stop(); };
   $('dAuto').onchange = () => { st.auto = $('dAuto').checked; G.notes.forEach((n) => { n.auto = st.auto; }); };

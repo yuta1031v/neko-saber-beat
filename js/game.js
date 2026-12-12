@@ -973,6 +973,15 @@
       stageId: () => STG.id,
       setStage: (n) => { if (!StageKit.get(n)) return false; save.stage = n; save.unlocked = Math.max(save.unlocked || 1, n); store(); applyStage(n); return true; },
       setNoKill: (v) => { G.noKill = !!v; },
+      // back to the title screen from anywhere (battle, tutorial, relic pick, result)
+      toTitle: () => {
+        G.notes.forEach((n) => { n.state = 3; freeVis(n); }); G.notes = []; timers.length = 0;
+        G.musicOn = false; G.T0 = 1e9; G.B0 = null; G.victoryBar = null;
+        ['hud', 'pads', 'result', 'relicPick', 'guide', 'skipBtn', 'banner'].forEach((id) => $(id).classList.add('hide'));
+        $('pads').style.opacity = 1;
+        FX.clear(); FX2D.clear(); resetActors(); newRun();
+        G.st = 'title'; $('title').classList.remove('hide'); showStageBtn();
+      },
       restart: () => {
         $('title').classList.add('hide'); $('result').classList.add('hide'); $('relicPick').classList.add('hide'); $('guide').classList.add('hide'); $('skipBtn').classList.add('hide');
         if (!G.musicOn) startMusic();
