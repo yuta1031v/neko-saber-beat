@@ -180,3 +180,42 @@ button { font-family: inherit; font-weight: 900; cursor: pointer; border: none; 
 #frost.on { opacity: 1; animation: frostIn .35s ease-out; }
 @keyframes frostIn { 0% { opacity: 0; transform: scale(1.08); } 100% { opacity: 1; transform: scale(1); } }
 #stageBtn { border-color: #9ff4ff; }
+
+/* ---------------- stage select (issue #34): portrait 2 columns, landscape 5 */
+#select { z-index: 9; pointer-events: auto; padding: calc(var(--u)*2) calc(var(--u)*2) calc(var(--u)*2 + env(safe-area-inset-bottom, 0px));
+  background: linear-gradient(180deg, rgba(5,8,30,.88), rgba(14,18,60,.78)); }
+#selHead { width: 100%; max-width: calc(var(--u)*100); display: flex; align-items: center; justify-content: space-between; gap: calc(var(--u)*2); }
+#selTotal { font-size: calc(var(--u)*5.6); color: #ffe46b; -webkit-text-stroke: calc(var(--u)*.6) #3a0f4a; paint-order: stroke fill; }
+#skinBtn { margin-top: calc(var(--u)*1.4); font-size: calc(var(--u)*3); border-color: #ffb8e6; }
+#selTabs { display: flex; gap: calc(var(--u)*1.6); margin: calc(var(--u)*1.8) 0 calc(var(--u)*1.4); flex-wrap: wrap; justify-content: center; }
+#selTabs .btn-s.on { background: #ffd65a; color: #2a0a3a; border-color: #fff; }
+#selGrid { flex: 1 1 auto; min-height: 0; width: 100%; max-width: calc(var(--u)*100); overflow-y: auto; touch-action: pan-y; -webkit-overflow-scrolling: touch;
+  display: grid; grid-template-columns: 1fr 1fr; gap: calc(var(--u)*1.6); align-content: start; padding: calc(var(--u)*.6); }
+.scard { position: relative; border-radius: calc(var(--u)*2.4); padding: calc(var(--u)*1.4) calc(var(--u)*1.6) calc(var(--u)*1.2) calc(var(--u)*8.5); cursor: pointer;
+  background: linear-gradient(180deg, #33298a, #18164c); border: calc(var(--u)*.5) solid #6e7fc0; min-height: calc(var(--u)*16); text-align: left; }
+.scard.sel { border-color: #ffd65a; box-shadow: 0 0 calc(var(--u)*2.5) rgba(255,200,80,.8); }
+.scard.lock { opacity: .5; }
+.scard .no { position: absolute; left: calc(var(--u)*1.4); top: 50%; transform: translateY(-50%); font-style: normal; font-size: calc(var(--u)*5.6); color: #9ff8ff;
+  -webkit-text-stroke: calc(var(--u)*.5) #0a1446; paint-order: stroke fill; width: calc(var(--u)*6); text-align: center; }
+.scard .nm { display: block; font-size: calc(var(--u)*3.4); line-height: 1.1; color: #fff; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.scard small { display: block; font-size: calc(var(--u)*2.5); color: #bfd4ff; font-family: "Segoe UI", "Hiragino Kaku Gothic ProN", "Yu Gothic UI", sans-serif; font-weight: 700;
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap; margin-top: calc(var(--u)*.4); }
+.scard .st { display: flex; align-items: center; gap: calc(var(--u)*.8); font-size: calc(var(--u)*3.4); color: #ffd23c; margin-top: calc(var(--u)*.6); letter-spacing: .05em; }
+.scard .crown svg, .starGain svg { width: calc(var(--u)*5); height: calc(var(--u)*5); vertical-align: middle; }
+.scard .lk { position: absolute; right: calc(var(--u)*1.2); top: calc(var(--u)*1.2); }
+.scard .lk svg { width: calc(var(--u)*5); height: calc(var(--u)*5); }
+#selFoot { width: 100%; max-width: calc(var(--u)*100); display: flex; flex-direction: column; align-items: center; padding-top: calc(var(--u)*1.2); }
+#selInfo { font-size: calc(var(--u)*3.6); color: #fff; -webkit-text-stroke: calc(var(--u)*.5) #0a1446; paint-order: stroke fill; text-align: center; }
+#selStarT { font-size: calc(var(--u)*2.8); color: #9fb3ff; margin-top: calc(var(--u)*.8); }
+#selStars { display: flex; gap: calc(var(--u)*1.2); margin: calc(var(--u)*.8) 0 calc(var(--u)*1.6); }
+.sbtn { font-size: calc(var(--u)*3.6); padding: calc(var(--u)*1.2) calc(var(--u)*2); border-radius: calc(var(--u)*2.4); background: rgba(16,24,70,.9); border: calc(var(--u)*.5) solid #6e7fc0; color: #ffd23c; }
+.sbtn.done { border-color: #ffd23c; }
+.sbtn.on { background: #ffd65a; color: #2a0a3a; border-color: #fff; box-shadow: 0 0 calc(var(--u)*2.5) rgba(255,200,80,.85); }
+.sbtn.off { opacity: .3; cursor: default; }
+#selGo { font-size: calc(var(--u)*7); padding: calc(var(--u)*2) calc(var(--u)*12); }
+.starGain { display: inline-block; margin-top: calc(var(--u)*1); color: #ffe46b; }
+@media (min-aspect-ratio: 1/1) {
+  #selGrid { grid-template-columns: repeat(5, 1fr); max-width: calc(var(--u)*150); }
+  #selHead, #selFoot { max-width: calc(var(--u)*150); }
+  .scard { min-height: calc(var(--u)*14); }
+}

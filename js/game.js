@@ -28,6 +28,9 @@
       hint: 'Spend coins, then fight again. Your next run hits WAY harder!', retry: 'FIGHT AGAIN', next: (l) => `NEXT BOSS LV.${l}`,
       bossDown: 'BOSS DEFEATED!', help: 'HELP!', lv: 'Lv', max: 'MAX', promoTag: 'PARRY THE BEAT!',
       nextStage: (n, nm) => `GO TO STAGE ${n}: ${nm}`, stage: (n, nm) => `STAGE ${n}  ${nm}`,
+      nextStar: (s) => `FIGHT \u2605${s}`, starClear: (s, tot) => `\u2605${s} CLEAR!  TOTAL \u2605${tot}`, crownGet: 'ALL \u26055 - CROWN GET!',
+      stages: 'STAGES', total: (n) => `TOTAL \u2605 ${n}`, skin: (nm) => `LOOK: ${nm}`, skinLock: (n) => `\u2605${n} to unlock`,
+      bossOf: (b) => `BOSS: ${b}`, pickStar: 'DIFFICULTY', locked: 'LOCKED', back: 'BACK', go: 'PLAY',
     },
     ja: {
       tag: 'ビートを弾き返せ！ボスを倒して姫を救え！', ctrl: '3つのパッドをタップ / A S D または ← ↓ →', play: 'プレイ', skip: 'スキップ',
@@ -38,6 +41,9 @@
       hint: 'コインで強化して再挑戦！次の周回は火力ケタ違い！', retry: 'もう一度戦う', next: (l) => `次のボス LV.${l}`,
       bossDown: 'ボス撃破！', help: 'たすけて！', lv: 'Lv', max: 'MAX', promoTag: 'ビートを弾き返せ！',
       nextStage: (n, nm) => `ステージ${n}「${nm}」へ`, stage: (n, nm) => `ステージ${n}  ${nm}`,
+      nextStar: (s) => `\u2605${s} に挑戦`, starClear: (s, tot) => `\u2605${s} クリア！  合計\u2605${tot}`, crownGet: '\u26055 制覇！王冠ゲット！',
+      stages: 'ステージ選択', total: (n) => `合計\u2605 ${n}`, skin: (nm) => `見た目: ${nm}`, skinLock: (n) => `\u2605${n} で解放`,
+      bossOf: (b) => `ボス: ${b}`, pickStar: '難易度', locked: 'ロック中', back: 'もどる', go: '出撃',
     },
   };
   const RELICS = [
@@ -45,6 +51,8 @@
     { id: 'chain', en: ['CHAIN LIGHTNING', 'Every parry chains extra lightning!'], ja: ['チェインライトニング', '弾くたびに連鎖雷が走る！'] },
     { id: 'crit', en: ['CRIT x2 & COINS x2', 'Double crit chance and coins!'], ja: ['CRIT x2 & コイン x2', 'クリ率2倍＆コイン2倍！'] },
   ];
+  // max level of each upgrade (issue #33: star 5 is tuned for ATK5 / SPLIT3 / COIN3 / GUARD3)
+  const LV_MAX = { atk: 5, split: 3, coin: 3, guard: 3 };
   const UPS = [
     { id: 'atk', base: 2500, k: 2.3, en: ['ATK UP', 'Damage x1.6 per level'], ja: ['攻撃力UP', 'ダメージ x1.6 / Lv'] },
     { id: 'split', base: 3000, k: 2.4, en: ['SPLIT+', 'Calico beam +2 splits'], ja: ['分裂強化', '三毛猫ビーム +2分裂'] },
@@ -57,15 +65,63 @@
     crit: '<svg viewBox="0 0 40 40"><path d="M5 30 L8 11 L15 20 L20 7 L25 20 L32 11 L35 30 Z" fill="#ffc83a" stroke="#fff3b0" stroke-width="2" stroke-linejoin="round"/><rect x="5" y="30" width="30" height="5" rx="1.5" fill="#ffb02a" stroke="#fff3b0" stroke-width="1.5"/><circle cx="20" cy="23" r="2.6" fill="#ff3d6e"/></svg>',
     atk: '<svg viewBox="0 0 40 40"><path d="M30 4 L36 4 L36 10 L16 30 L10 24 Z" fill="#bff8ff" stroke="#fff" stroke-width="1.5"/><path d="M8 22 L18 32 M6 34 L12 28" stroke="#ffc83a" stroke-width="4" stroke-linecap="round"/></svg>',
     coin: '<svg viewBox="0 0 40 40"><circle cx="20" cy="20" r="15" fill="#ffd23c" stroke="#b86a00" stroke-width="3"/><circle cx="20" cy="20" r="9" fill="#ffe98a"/><text x="20" y="26" font-size="15" text-anchor="middle" font-family="Arial Black" fill="#d98a00">$</text></svg>',
+    crown: '<svg viewBox="0 0 40 40"><path d="M5 31 L7 11 L15 20 L20 6 L25 20 L33 11 L35 31 Z" fill="#ffd23c" stroke="#7a4300" stroke-width="2.5" stroke-linejoin="round"/><rect x="5" y="30" width="30" height="5" rx="1.5" fill="#ffb02a" stroke="#7a4300" stroke-width="2"/><circle cx="20" cy="23" r="2.8" fill="#ff3d6e"/></svg>',
+    lock: '<svg viewBox="0 0 40 40"><rect x="9" y="18" width="22" height="17" rx="3" fill="#9fb3ff" stroke="#e8eeff" stroke-width="2"/><path d="M14 18 V13 a6 6 0 0 1 12 0 V18" fill="none" stroke="#e8eeff" stroke-width="3.5"/></svg>',
     guard: '<svg viewBox="0 0 40 40"><path d="M20 3 L34 9 L32 24 Q28 33 20 37 Q12 33 8 24 L6 9 Z" fill="#6fe3a0" stroke="#e8fff0" stroke-width="2"/><path d="M14 20 L19 25 L27 14" stroke="#0b3a22" stroke-width="3.5" fill="none" stroke-linecap="round"/></svg>',
   };
 
-  // ------------------------------------------------------------------ save (incremental meta-progress)
-  const SAVE_KEY = new URLSearchParams(location.search).get('debug') === '1' ? 'nsb11_save_v2_dbg' : 'nsb11_save_v2';
+  // looks unlocked by the total stars (issue #33): colours only, they never change the damage
+  const SKINS = [
+    { id: 'default', need: 0, en: 'CLASSIC', ja: 'クラシック' },
+    { id: 'sakura', need: 3, en: 'SAKURA', ja: 'さくら', slash: 0xff9ad8, spark: 0xffb8e6 },
+    { id: 'emerald', need: 8, en: 'EMERALD', ja: 'エメラルド', slash: 0x6fffb0, spark: 0x9fffc8 },
+    { id: 'gold', need: 15, en: 'GOLD', ja: 'ゴールド', slash: 0xffd84a, spark: 0xfff0a0 },
+    { id: 'rainbow', need: 30, en: 'RAINBOW', ja: 'レインボー', rainbow: true },
+  ];
+
+  // ------------------------------------------------------------------ save (issue #33: power and stars per stage)
+  /* nsb11_save_v3 = { v: 3, lang, offset, stage, unlocked, runs, totalStars, cosmetics: { skin },
+                       stages: { [id]: { star, clearedStar, coins, lv: { atk, split, coin, guard } } } }
+     Every stage starts at Lv.0 / star 1 with 0 coins and keeps its own progress. A v2 save (one global power level)
+     is read once: language, timing, the current stage and the unlocked stages carry over (stages below `unlocked`
+     count as star 1 cleared); its upgrades and coins do not (the old v2 entry is left in place). */
+  const DBG_SAVE = new URLSearchParams(location.search).get('debug') === '1';
+  const SAVE_KEY = DBG_SAVE ? 'nsb11_save_v3_dbg' : 'nsb11_save_v3';
+  const OLD_SAVE_KEY = DBG_SAVE ? 'nsb11_save_v2_dbg' : 'nsb11_save_v2';
   const PROMO_MODE = M.autopro || M.shot || M.cover || M.cap;
   const DEBUG = new URLSearchParams(location.search).get('debug') === '1' && !PROMO_MODE;
-  let save = { coins: 0, lv: { atk: 0, split: 0, coin: 0, guard: 0 }, bossLv: 5, runs: 0, lang: 'en', offset: 0, stage: 1, unlocked: 1 };
-  if (!PROMO_MODE) { try { const s = JSON.parse(localStorage.getItem(SAVE_KEY) || 'null'); if (s && s.lv) save = Object.assign(save, s); } catch (e) { /* ignore */ } }
+  const LV0 = () => ({ atk: 0, split: 0, coin: 0, guard: 0 });
+  let save = { v: 3, lang: 'en', offset: 0, stage: 1, unlocked: 1, runs: 0, totalStars: 0, cosmetics: { skin: 'default' }, stages: {} };
+  function stageSave(id) {
+    const k = String(id);
+    let s = save.stages[k];
+    if (!s || typeof s !== 'object') s = save.stages[k] = { star: 1, clearedStar: 0, coins: 0, lv: LV0() };
+    s.lv = Object.assign(LV0(), s.lv);
+    Object.keys(LV_MAX).forEach((u) => { s.lv[u] = Math.max(0, Math.min(LV_MAX[u], s.lv[u] | 0)); });
+    s.clearedStar = Math.max(0, Math.min(5, s.clearedStar | 0));
+    s.star = Math.max(1, Math.min(5, s.star | 0 || 1));
+    s.coins = Math.max(0, +s.coins || 0);
+    return s;
+  }
+  const recountStars = () => { save.totalStars = Object.keys(save.stages).reduce((a, k) => a + (save.stages[k].clearedStar || 0), 0); };
+  if (!PROMO_MODE) {
+    try {
+      const s = JSON.parse(localStorage.getItem(SAVE_KEY) || 'null');
+      if (s && s.v === 3) save = Object.assign(save, s);
+      else {
+        const o = JSON.parse(localStorage.getItem(OLD_SAVE_KEY) || 'null');
+        if (o) {
+          ['lang', 'offset', 'stage', 'unlocked', 'runs'].forEach((k) => { if (o[k] !== undefined) save[k] = o[k]; });
+          for (let i = 1; i < (o.unlocked || 1); i++) stageSave(i).clearedStar = 1;
+        }
+      }
+    } catch (e) { /* ignore */ }
+  }
+  save.stages = save.stages && typeof save.stages === 'object' ? save.stages : {};
+  save.cosmetics = Object.assign({ skin: 'default' }, save.cosmetics);
+  Object.keys(save.stages).forEach((k) => stageSave(k));
+  recountStars();
+  let P = stageSave(1); // progress of the stage on screen (set by applyStage)
   // ?stage=2 jumps straight to that stage (and unlocks it) - handy for testing on a phone.
   // Stage files load on demand (StageKit): boot() moves save.stage to the highest existing stage <= it.
   // save.unlocked is never lowered (a branch or build with fewer stages must not eat progress).
@@ -73,12 +129,35 @@
   save.stage = Math.max(1, save.stage || 1);
   let STG = StageKit.get(1);
   const store = () => { if (!PROMO_MODE) try { localStorage.setItem(SAVE_KEY, JSON.stringify(save)); } catch (e) { /* ignore */ } };
+  const skinNow = () => SKINS.find((k) => k.id === save.cosmetics.skin && save.totalStars >= k.need) || SKINS[0];
   let lang = (Qs.get('lang') || save.lang || 'en') === 'ja' ? 'ja' : 'en';
   const T = () => TXT[lang];
   const fmt = (n) => Math.round(n).toLocaleString('en-US');
   const short = (n) => (n >= 1e9 ? (n / 1e9).toFixed(2) + 'B' : n >= 1e6 ? (n / 1e6).toFixed(2) + 'M' : n >= 1e4 ? (n / 1e3).toFixed(1) + 'K' : fmt(n));
-  const bossMax = (lv) => Math.round(3000000 * Math.pow(2.2, lv - 5));
-  const upCost = (u) => Math.round(u.base * Math.pow(u.k, save.lv[u.id]) / 50) * 50;
+  const bossMax = (lv) => Math.round(3000000 * Math.pow(2.2, lv - 5)); // promo / cover / shots only
+  /* Boss HP (issue #33): a multiple of BaseFC = the expected damage of a Lv.0 full combo (no relic) on this stage's
+     chart, so stages with 140 or 348 notes feel the same. Per note: base 2675 x random 0.9-1.12 (mean 1.01) x fever
+     (1x, then x2 every 10 combo up to 64x) x the lane's hit with its expected crits (crit x2.5):
+     left bolt 1.0 + 2 chain arcs x 0.35 (crit 12%), centre laser 1.6 (crit 37%), right 3 split beams x 0.55 (crit 12%). */
+  const STAR_HP = [0, 1.8, 3.2, 5.2, 7.8, 10.0];
+  const LANE_EV = [1.7 * 1.18, 1.6 * 1.555, 1.65 * 1.18];
+  const _base = new WeakMap();
+  function baseFC(def) {
+    if (_base.has(def)) return _base.get(def);
+    let notes = [];
+    try { notes = def.chart(0, 60 / def.bpm) || []; } catch (e) { /* stagecheck reports it */ }
+    let sum = 0;
+    notes.forEach((n, i) => { sum += (LANE_EV[n.lane] || 2) * FEVER_STEPS[Math.min(6, Math.floor((i + 1) / 10))]; });
+    const v = Math.max(100000, Math.round(sum * 2675 * 1.01));
+    _base.set(def, v);
+    return v;
+  }
+  const bossHPFor = (def, star) => Math.round(baseFC(def) * STAR_HP[star] / 10) * 10;
+  // upgrade costs scale with the stage too: 1 unit = the coins of a Lv.0 full combo (coins = damage / 412),
+  // so the first ATK costs half a good run on every stage (the star 1 boss falls on about the 3rd try)
+  const nice = (x) => { const m = Math.pow(10, Math.max(0, Math.floor(Math.log10(Math.max(1, x))) - 1)); return Math.max(50, Math.round(x / m) * m); };
+  const upCost = (u) => nice(baseFC(STG) / 412 * u.base / 5000 * Math.pow(u.k, P.lv[u.id]));
+  const bossLabel = () => STG.bossName + (PROMO_MODE ? ' LV.5' : ' \u2605' + P.star);
 
   // ------------------------------------------------------------------ renderer / scene
   const renderer = new THREE.WebGLRenderer({ canvas: $('gl'), antialias: true, preserveDrawingBuffer: true, powerPreference: 'high-performance' });
@@ -120,11 +199,11 @@
   const BOSS_S = 2.45;
 
   function newRun() {
-    G.run = { dmg: 0, coins: 0, maxCombo: 0, relics: [], guards: save.lv.guard * 2, hits: 0 };
-    G.lockT = [0, 0, 0]; G.combo = 0; G.fever = 1; G.bossMaxHP = bossMax(save.bossLv); G.bossHP = G.bossMaxHP; G.hpShown = G.hpTrail = 1;
+    G.run = { dmg: 0, coins: 0, maxCombo: 0, relics: [], guards: P.lv.guard * 2, hits: 0 };
+    G.lockT = [0, 0, 0]; G.combo = 0; G.fever = 1; G.bossMaxHP = PROMO_MODE ? bossMax(5) : bossHPFor(STG, P.star); G.bossHP = G.bossMaxHP; G.hpShown = G.hpTrail = 1;
     G.relicShown = false; G.relicPicked = false; G.vic = null; G.victoryBar = null; G.notes = [];
     document.querySelectorAll('#relics .slot').forEach((s) => { s.className = 'slot'; s.innerHTML = ''; });
-    $('bossName').textContent = STG.bossName + ' LV.' + save.bossLv;
+    $('bossName').textContent = bossLabel();
     G.evI = 0; G.enraged = 0; $('frost').classList.remove('on');
     updateFever(true);
   }
@@ -185,7 +264,7 @@
   function applyStage(n) {
     const next = StageKit.get(n) || StageKit.get(1);
     const oldBar = BAR;
-    STG = next;
+    STG = next; P = stageSave(STG.id); G.coinShown = P.coins;
     Snd.setTempo(STG.bpm); Snd.song = STG.song;
     SPB = Snd.SPB; BAR = Snd.BAR; APP = STG.app;
     // keep the music clock continuous: the next bar to schedule starts where the last scheduled one ended
@@ -195,13 +274,13 @@
     if (boss && nb && boss !== nb) { const old = boss; old.root.visible = false; boss = nb; dropBoss(old); }
     if (boss) { boss.root.visible = true; bossGlow.material.color.setHex(boss.glow); }
     renderer.setClearColor(S.themes[STG.theme].bg);
-    $('bossName').textContent = STG.bossName + ' LV.' + save.bossLv;
+    $('bossName').textContent = bossLabel();
     showStageBtn();
   }
   function showStageBtn() {
     const b = $('stageBtn'); if (!b) return;
-    $('stageRow').classList.toggle('hide', !DEBUG && (save.unlocked || 1) < 2);
-    b.textContent = T().stage(STG.id, STG.name[lang]);
+    $('stageRow').classList.toggle('hide', !DEBUG && (save.unlocked || 1) < 2 && !save.totalStars);
+    b.textContent = T().stage(STG.id, STG.name[lang]) + '  \u2605' + P.star;
   }
   // timed stage events (banners, FREEZE, SPEED UP)
   function runStageEvents(t) {
@@ -423,8 +502,9 @@
     G.stop = Math.max(G.stop, ex ? 0.05 : 0.033);
     p.rig.attack(); padFlash(lane); S.laneFlash[lane].material.opacity = Math.max(S.laneFlash[lane].material.opacity, 0.85);
     const ring = new V3(LX[lane], 0.6, JZ);
-    FX.slash(slashPos(lane), lane === 2 ? 0xff8a9a : 0x6ff6ff, lane === 0 ? 0.5 : -0.6, 1.4, 0.14);
-    FX.spark(ring, ex ? 22 : 12, 0xffd45a, 9, 0.35, 0.26, -10);
+    const sk = G.promo || G.cover ? SKINS[0] : skinNow(), rb = sk.rainbow ? new THREE.Color().setHSL((t * 0.6 + lane * 0.33) % 1, 1, 0.62).getHex() : 0;
+    FX.slash(slashPos(lane), rb || sk.slash || (lane === 2 ? 0xff8a9a : 0x6ff6ff), lane === 0 ? 0.5 : -0.6, 1.4, 0.14);
+    FX.spark(ring, ex ? 22 : 12, rb || sk.spark || 0xffd45a, 9, 0.35, 0.26, -10);
     FX.spark(ring, 10, 0xffffff, 6, 0.3, 0.25, -6);
     FX.flash(ring, 0x9ff8ff, 1.5, 0.1);
     FX.ring(ring.clone().add(new V3(0, 0.2, 0)), 0xffe07a, 1.4, 0.25);
@@ -450,7 +530,7 @@
       Snd.play('laser');
       setTimeout0(0.04, () => damage(1.6, lane, target, true));
     } else {
-      splitBeams(ring, target, 3 + 2 * save.lv.split, 0.55, lane);
+      splitBeams(ring, target, 3 + 2 * P.lv.split, 0.55, lane);
     }
     if (relic('split') && p.effect !== 'split') splitBeams(ring, target, 3, 0.45, lane);
     if (relic('chain')) setTimeout0(0.12, () => chainArcs(target, 3, 0.4));
@@ -487,7 +567,7 @@
     const relic = (id) => G.run.relics.includes(id);
     let critCh = 0.12 + (critBias ? 0.25 : 0); if (relic('crit')) critCh *= 2;
     const crit = G.promo ? (critBias && FX.rand() < 0.75) : FX.rand() < critCh;
-    const atk = Math.pow(1.6, save.lv.atk);
+    const atk = Math.pow(1.6, P.lv.atk);
     let dmg = (G.promo || G.cover ? 120 : 2675) * atk * G.fever * mult * FX.rr(0.9, 1.12) * (crit ? 2.5 : 1);
     dmg = Math.max(1, Math.round(dmg / 10) * 10);
     if (G.st === 'tutorial') dmg = Math.round(dmg * 0.2);
@@ -505,9 +585,9 @@
     bk.sum += dmg; bk.crit = bk.crit || crit;
     Snd.play('bossHit');
     // coins & gems
-    const coinMult = (1 + save.lv.coin) * (relic('crit') ? 2 : 1);
+    const coinMult = (1 + P.lv.coin) * (relic('crit') ? 2 : 1);
     const coins = Math.max(1, Math.round(dmg / 412 * coinMult));
-    G.run.coins += coins; save.coins += coins;
+    G.run.coins += coins; P.coins += coins;
     const bp = toScreen(new V3(0.6, 3.6 + BY, BZ + 1));
     FX2D.coinsBurst(bp.x + U() * 6, bp.y, Math.min(9, 2 + Math.floor(Math.log2(1 + coins / 60))), 0.3);
     $('bossBar').classList.remove('hit'); void $('bossBar').offsetWidth; $('bossBar').classList.add('hit');
@@ -667,11 +747,15 @@
     }
     if (e > (G.promo ? 0.9 : 1.2) && !v.banner) { v.banner = true; showBanner(T().rescued + '<small>' + T().bossDown + '</small>', G.promo ? 1.2 : 2.8); }
     if (!G.promo && e > 4.6 && !v.done) {
-      v.done = true; save.bossLv++;
-      // the next stage was prefetched at the battle start; wait for it if it is still loading (slow network)
+      v.done = true;
+      // star cleared: a new best star adds 1 to the total, and the next star is picked for the next try
+      const star = P.star, first = P.clearedStar === 0;
+      G.starGain = 0;
+      if (star > P.clearedStar) { P.clearedStar = star; G.starGain = star; recountStars(); if (star < 5) P.star = star + 1; }
+      // the first clear (star 1) unlocks the next stage and goes there; the next stage was prefetched at the battle start
       const id = STG.id;
       StageKit.load(id + 1).then((nx) => {
-        if (nx) { save.stage = id + 1; save.unlocked = Math.max(save.unlocked || 1, save.stage); }
+        if (nx) { save.unlocked = Math.max(save.unlocked || 1, id + 1); if (first) save.stage = id + 1; }
         endRun(true);
       });
     }
@@ -684,6 +768,7 @@
     const pct = Math.ceil(G.bossHP / G.bossMaxHP * 100);
     $('resTitle').textContent = killed ? T().clear : T().song;
     $('resSub').textContent = killed ? T().rescued : T().close(pct);
+    if (killed && G.starGain) $('resSub').innerHTML = T().rescued + '<br><b class="starGain">' + (G.starGain === 5 ? SVG.crown + ' ' + T().crownGet : T().starClear(G.starGain, save.totalStars)) + '</b>';
     $('resStats').innerHTML = `<div><small>${T().stDmg}</small><b>${short(G.run.dmg)}</b></div><div><small>${T().stCombo}</small><b>${G.run.maxCombo}</b></div><div><small>${T().stCoin}</small><b>${short(G.run.coins)}</b></div>`;
     renderTree();
     G.lastKilled = killed; $('retryBtn').textContent = retryLabel();
@@ -692,19 +777,19 @@
   }
   function retryLabel() {
     const nx = save.stage !== STG.id ? StageKit.get(save.stage) : null;
-    return G.lastKilled ? (nx ? T().nextStage(nx.id, nx.name[lang]) : T().next(save.bossLv)) : T().retry;
+    return G.lastKilled ? (nx ? T().nextStage(nx.id, nx.name[lang]) : T().nextStar(P.star)) : T().retry;
   }
   function renderTree() {
-    $('treeTitle').textContent = T().tree(fmt(save.coins));
+    $('treeTitle').textContent = T().tree(fmt(P.coins));
     const tr = $('tree'); tr.innerHTML = '';
     UPS.forEach((u) => {
-      const lv = save.lv[u.id], maxed = lv >= (u.id === 'atk' ? 20 : 5), cost = upCost(u), can = !maxed && save.coins >= cost;
+      const lv = P.lv[u.id], maxed = lv >= LV_MAX[u.id], cost = upCost(u), can = !maxed && P.coins >= cost;
       const d = document.createElement('div'); d.className = 'up ' + (can ? 'can' : 'no');
       d.innerHTML = `<div class="ico">${SVG[u.id]}</div><div class="tx"><b>${u[lang][0]}  ${T().lv}${lv}</b><i>${u[lang][1]}</i><em>${maxed ? T().max : fmt(cost)}</em></div>`;
       d.addEventListener('pointerdown', (e) => {
         e.stopPropagation();
         if (!can) return;
-        save.coins -= cost; save.lv[u.id]++; store(); Snd.play('buy'); renderTree();
+        P.coins -= cost; P.lv[u.id]++; store(); Snd.play('buy'); renderTree();
         const nd = Array.from(document.querySelectorAll('#tree .up'))[UPS.indexOf(u)]; if (nd) nd.classList.add('bought');
       });
       tr.appendChild(d);
@@ -732,12 +817,15 @@
     $('tagline').textContent = T().tag; $('ctrlHint').textContent = T().ctrl; $('playBtn').textContent = T().play; $('skipBtn').textContent = T().skip;
     $('endTag').textContent = T().promoTag;
     if (G.st === 'result') { renderTree(); $('retryBtn').textContent = retryLabel(); $('resHint').textContent = T().hint; }
+    $('stagesBtn').textContent = T().stages;
+    if (SEL.open) renderSelect();
     showStageBtn();
   }
   function toggleLang(e) { e.stopPropagation(); lang = lang === 'en' ? 'ja' : 'en'; save.lang = lang; store(); applyLang(); }
   $('langBtn').addEventListener('pointerdown', toggleLang); $('langBtn2').addEventListener('pointerdown', toggleLang);
   function startGame() {
     if (G.st !== 'title') return;
+    closeSelect(false);
     $('title').classList.add('hide');
     startMusic(); newRun();
     $('hud').classList.remove('hide'); $('pads').classList.remove('hide');
@@ -747,20 +835,74 @@
   [['offMinus', -20], ['offPlus', 20]].forEach(([id, d]) => $(id).addEventListener('pointerdown', (e) => { e.stopPropagation(); save.offset = Math.max(-200, Math.min(200, (save.offset || 0) + d)); store(); showOffset(); }));
   showOffset();
   $('playBtn').addEventListener('pointerdown', (e) => { e.stopPropagation(); startGame(); });
-  // title: step to the next existing unlocked stage (the scenery changes behind the title right away).
-  // Stage files load on demand and numbers can have gaps (e.g. 3, then 11): missing numbers are skipped,
-  // and after the last one it wraps back to stage 1. In debug mode (?debug=1) every existing stage counts as unlocked.
-  const stageLimit = () => (DEBUG ? 100 : (save.unlocked || 1));
-  let stageBusy = false;
-  $('stageBtn').addEventListener('pointerdown', async (e) => {
-    e.stopPropagation(); if (G.st !== 'title' || stageBusy) return;
-    stageBusy = true;
-    let n = save.stage;
-    do { n = n % stageLimit() + 1; } while (n !== 1 && !(await StageKit.load(n)));
-    stageBusy = false;
-    if (G.st !== 'title') return;
-    save.stage = n; store(); applyStage(save.stage); newRun(); Snd.play('card');
+  // title: the STAGE button opens the stage select screen (issue #34)
+  $('stageBtn').addEventListener('pointerdown', (e) => { e.stopPropagation(); if (G.st === 'title') openSelect(); });
+  $('stagesBtn').addEventListener('pointerdown', (e) => { e.stopPropagation(); if (G.st === 'result') { goTitle(); openSelect(); } });
+
+  // ------------------------------------------------------------------ stage select (issue #34)
+  /* tabs of 10 stages (only the open tab's files are loaded), a card per stage with its stars, crown and lock,
+     a star 1-5 picker (stars up to the best cleared + 1; every star with ?debug=1), total stars and the look in the header. */
+  const SEL = { tab: 0, open: false, busy: 0 };
+  const starRow = (n) => '\u2605'.repeat(n) + '\u2606'.repeat(5 - n);
+  const isOpen = (id) => DEBUG || id <= (save.unlocked || 1);
+  function openSelect() {
+    SEL.open = true; SEL.tab = Math.floor((STG.id - 1) / 10);
+    $('title').classList.add('hide'); $('select').classList.remove('hide');
+    renderSelect(); Snd.play('card');
+  }
+  function closeSelect(toTitle) {
+    SEL.open = false; $('select').classList.add('hide');
+    if (toTitle) { $('title').classList.remove('hide'); showStageBtn(); }
+  }
+  function renderSelect() {
+    const known = StageKit.maxKnown ? StageKit.maxKnown() : 0;
+    const tabs = Math.max(2, Math.ceil(Math.max(save.unlocked || 1, known || 0, STG.id) / 10));
+    $('selTotal').textContent = T().total(save.totalStars);
+    const sk = skinNow(), nextSk = SKINS.find((k) => k.need > save.totalStars);
+    $('skinBtn').textContent = T().skin(sk[lang]) + (nextSk ? '  (' + nextSk[lang] + ': ' + T().skinLock(nextSk.need) + ')' : '');
+    $('selBack').textContent = T().back; $('selGo').textContent = T().go; $('selStarT').textContent = T().pickStar;
+    $('selTabs').innerHTML = Array.from({ length: tabs }, (_, i) => `<button class="btn-s${i === SEL.tab ? ' on' : ''}" data-tab="${i}">${i * 10 + 1}-${i * 10 + 10}</button>`).join('');
+    renderStars();
+    const busy = ++SEL.busy, from = SEL.tab * 10 + 1;
+    $('selGrid').innerHTML = '<div class="hint">LOADING...</div>';
+    Promise.all(Array.from({ length: 10 }, (_, i) => StageKit.load(from + i))).then((defs) => {
+      if (busy !== SEL.busy || !SEL.open) return;
+      const cards = defs.filter(Boolean).map((d) => {
+        const ps = save.stages[String(d.id)], cl = ps ? ps.clearedStar : 0, open = isOpen(d.id);
+        return `<div class="scard${open ? '' : ' lock'}${d.id === STG.id ? ' sel' : ''}" data-id="${d.id}">`
+          + `<i class="no">${d.id}</i><b class="nm">${open ? d.name[lang] : '???'}</b>`
+          + `<small>${open ? T().bossOf(d.bossName) : T().locked}</small>`
+          + `<span class="st">${starRow(cl)}${cl >= 5 ? '<em class="crown">' + SVG.crown + '</em>' : ''}</span>`
+          + (open ? '' : '<em class="lk">' + SVG.lock + '</em>') + '</div>';
+      });
+      $('selGrid').innerHTML = cards.join('') || '<div class="hint">COMING SOON</div>';
+    });
+  }
+  function renderStars() {
+    const top = DEBUG ? 5 : Math.min(5, P.clearedStar + 1);
+    $('selStars').innerHTML = [1, 2, 3, 4, 5].map((n) => `<button class="sbtn${n === P.star ? ' on' : ''}${n > top ? ' off' : ''}${n <= P.clearedStar ? ' done' : ''}" data-star="${n}">\u2605${n}</button>`).join('');
+    $('selInfo').textContent = T().stage(STG.id, STG.name[lang]);
+  }
+  $('selTabs').addEventListener('click', (e) => { const b = e.target.closest('[data-tab]'); if (!b) return; SEL.tab = +b.dataset.tab; Snd.play('tap'); renderSelect(); });
+  $('selGrid').addEventListener('click', (e) => {
+    const c = e.target.closest('.scard'); if (!c || G.st !== 'title') return;
+    const id = +c.dataset.id;
+    if (!isOpen(id) || !StageKit.get(id)) { Snd.play('tap'); return; }
+    save.stage = id; store(); applyStage(id); newRun(); Snd.play('card');
+    document.querySelectorAll('#selGrid .scard').forEach((x) => x.classList.toggle('sel', x === c));
+    renderStars();
   });
+  $('selStars').addEventListener('click', (e) => {
+    const b = e.target.closest('[data-star]'); if (!b || b.classList.contains('off')) return;
+    P.star = +b.dataset.star; store(); newRun(); renderStars(); showStageBtn(); Snd.play('tap');
+  });
+  $('skinBtn').addEventListener('click', () => {
+    const own = SKINS.filter((k) => save.totalStars >= k.need), i = own.indexOf(skinNow());
+    save.cosmetics.skin = own[(i + 1) % own.length].id; store(); renderSelect(); Snd.play('card');
+  });
+  $('selBack').addEventListener('click', () => closeSelect(true));
+  $('selGo').addEventListener('click', () => { if (G.st === 'title') startGame(); });
+  ['pointerdown', 'keydown'].forEach((t) => $('select').addEventListener(t, (e) => e.stopPropagation()));
 
   // ------------------------------------------------------------------ promo (15s) & cover loop scripting
   function hpCurve(t) {
@@ -771,7 +913,7 @@
   }
   function startPromo() {
     G.promo = true; G.st = 'battle'; newRun(); FX.reseed(42); G.combo = 12; updateFever(true);
-    save.coins = 8240; G.coinShown = 8240;
+    P.coins = 8240; G.coinShown = 8240;
     G.notes = promoChart(); G.introT = 0;
     startMusic();
     $('hud').classList.remove('hide'); $('pads').classList.remove('hide'); $('hud').style.opacity = 0;
@@ -859,7 +1001,7 @@
     G.hpShown += (hp - G.hpShown) * Math.min(1, dt * 14); G.hpTrail += (G.hpShown - G.hpTrail) * Math.min(1, dt * 2.2);
     $('bossFill').style.transform = `scaleX(${G.hpShown})`; $('bossTrail').style.transform = `scaleX(${Math.max(G.hpShown, G.hpTrail)})`;
     $('bossPct').textContent = Math.ceil(hp * 100) + '%';
-    const tgt = save.coins; G.coinShown += (tgt - G.coinShown) * Math.min(1, dt * 5); if (Math.abs(tgt - G.coinShown) < 1) G.coinShown = tgt;
+    const tgt = P.coins; G.coinShown += (tgt - G.coinShown) * Math.min(1, dt * 5); if (Math.abs(tgt - G.coinShown) < 1) G.coinShown = tgt;
     const cs = Math.round(G.coinShown); if (cs !== lastHudCoins) { lastHudCoins = cs; $('coinVal').textContent = fmt(cs); }
     if (bannerUntil && G.t > bannerUntil) { bannerUntil = 0; $('banner').classList.add('hide'); }
     const ci = document.querySelector('.coin-ico').getBoundingClientRect();
@@ -918,6 +1060,17 @@
     loop(); window.NSB.ready = true;
   }
 
+  // back to the title screen from anywhere (battle, tutorial, relic pick, result): result's STAGES button, debug
+  function goTitle() {
+    G.notes.forEach((n) => { n.state = 3; freeVis(n); }); G.notes = []; timers.length = 0;
+    G.musicOn = false; G.T0 = 1e9; G.B0 = null; G.victoryBar = null;
+    ['hud', 'pads', 'result', 'relicPick', 'guide', 'skipBtn', 'banner'].forEach((id) => $(id).classList.add('hide'));
+    $('pads').style.opacity = 1;
+    if (save.stage !== STG.id && StageKit.get(save.stage)) applyStage(save.stage);
+    FX.clear(); FX2D.clear(); resetActors(); newRun();
+    G.st = 'title'; $('title').classList.remove('hide'); showStageBtn();
+  }
+
   // ------------------------------------------------------------------ boot
   FX2D.counter = () => G.coinTarget || { x: 30, y: 30 };
   FX2D.onCoin = () => { Snd.play('coin'); const c = $('coins'); c.classList.remove('bump'); void c.offsetWidth; c.classList.add('bump'); };
@@ -964,7 +1117,16 @@
     if (DEBUG) DBG = window.NSBDebug({
       G, Snd,
       getOffset: () => save.offset || 0,
-      setOffset: (v) => { save.offset = v; store(); try { const k = SAVE_KEY.replace('_dbg', ''), s = JSON.parse(localStorage.getItem(k) || 'null') || { lv: { atk: 0, split: 0, coin: 0, guard: 0 }, coins: 0, bossLv: 5, runs: 0, lang: 'en' }; s.offset = v; localStorage.setItem(k, JSON.stringify(s)); } catch (e) { /* ignore */ } $('offVal').textContent = 'TIMING ' + (v > 0 ? '+' : '') + v + 'ms'; },
+      // the timing offset is also written to the normal save (v3 if there is one, else the old v2, else a new v3)
+      setOffset: (v) => {
+        save.offset = v; store();
+        try {
+          const k3 = SAVE_KEY.replace('_dbg', ''), k2 = OLD_SAVE_KEY.replace('_dbg', '');
+          const s3 = JSON.parse(localStorage.getItem(k3) || 'null'), s2 = JSON.parse(localStorage.getItem(k2) || 'null');
+          if (s3 || !s2) { const s = s3 || { v: 3, stages: {} }; s.offset = v; localStorage.setItem(k3, JSON.stringify(s)); } else { s2.offset = v; localStorage.setItem(k2, JSON.stringify(s2)); }
+        } catch (e) { /* ignore */ }
+        $('offVal').textContent = 'TIMING ' + (v > 0 ? '+' : '') + v + 'ms';
+      },
       getApp: () => APP,
       setApp: (v) => { APP = v; },
       setWin: (ex, gd) => { if (ex !== null) WIN_EX = ex; if (gd !== null) WIN_GOOD = gd; },
@@ -972,21 +1134,17 @@
       stages: async () => (await StageKit.ids()).map((n) => StageKit.get(n)).map((s) => ({ id: s.id, name: s.name[lang] })),
       stageId: () => STG.id,
       setStage: (n) => { if (!StageKit.get(n)) return false; save.stage = n; save.unlocked = Math.max(save.unlocked || 1, n); store(); applyStage(n); return true; },
+      setStar: (n) => { P.star = Math.max(1, Math.min(5, n | 0)); store(); newRun(); showStageBtn(); },
+      getStar: () => P.star,
       setNoKill: (v) => { G.noKill = !!v; },
-      // "strength" back to a fresh save: upgrades, coins, boss level, run count (keeps language, timing offset, unlocked stages)
+      // this stage's "strength" back to a fresh start: upgrades, coins, star 1 (keeps its cleared stars, other stages,
+      // language, timing offset, unlocked stages)
       resetPower: () => {
-        save.lv = { atk: 0, split: 0, coin: 0, guard: 0 }; save.coins = 0; save.bossLv = 5; save.runs = 0; store();
+        P.lv = LV0(); P.coins = 0; P.star = 1; store();
         G.coinShown = 0;
       },
       // back to the title screen from anywhere (battle, tutorial, relic pick, result)
-      toTitle: () => {
-        G.notes.forEach((n) => { n.state = 3; freeVis(n); }); G.notes = []; timers.length = 0;
-        G.musicOn = false; G.T0 = 1e9; G.B0 = null; G.victoryBar = null;
-        ['hud', 'pads', 'result', 'relicPick', 'guide', 'skipBtn', 'banner'].forEach((id) => $(id).classList.add('hide'));
-        $('pads').style.opacity = 1;
-        FX.clear(); FX2D.clear(); resetActors(); newRun();
-        G.st = 'title'; $('title').classList.remove('hide'); showStageBtn();
-      },
+      toTitle: () => { closeSelect(false); goTitle(); },
       restart: () => {
         $('title').classList.add('hide'); $('result').classList.add('hide'); $('relicPick').classList.add('hide'); $('guide').classList.add('hide'); $('skipBtn').classList.add('hide');
         if (!G.musicOn) startMusic();

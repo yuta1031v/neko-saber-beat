@@ -81,6 +81,9 @@
     return out;
   }
 
+  /* the highest stage number the Pages build listed (0 when unknown: local server) - stage select tab count */
+  const maxKnown = () => (FILES ? Math.max(0, ...Object.keys(FILES).map(Number)) : 0);
+
   /* stage-only CSS (added once) */
   function css(id, text) {
     const elId = 'stagecss_' + id;
@@ -89,7 +92,7 @@
   }
 
   window.StageKit = {
-    version: VERSION, define, get, load, loadUpTo, ids, css,
+    version: VERSION, define, get, load, loadUpTo, ids, maxKnown, css,
     rng: Object.freeze({ seeded, picker, other }),
     // engine registries, for `const { Snd, Theme, Boss, Events } = StageKit` in stage files
     Snd: window.Snd, Theme: window.Theme, Boss: window.Boss, Events: window.Events, Stage: window.Stage, Chars: window.Chars,
