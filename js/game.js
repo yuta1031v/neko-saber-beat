@@ -139,7 +139,8 @@
      chart, so stages with 140 or 348 notes feel the same. Per note: base 2675 x random 0.9-1.12 (mean 1.01) x fever
      (1x, then x2 every 10 combo up to 64x) x the lane's hit with its expected crits (crit x2.5):
      left bolt 1.0 + 2 chain arcs x 0.35 (crit 12%), centre laser 1.6 (crit 37%), right 3 split beams x 0.55 (crit 12%). */
-  const STAR_HP = [0, 1.8, 3.2, 5.2, 7.8, 10.0];
+  // ★1 = the pre-#33 strength (falls on the first try), ★3 = the #33 ★1 (about 3 tries with upgrades)
+  const STAR_HP = [0, 0.07, 0.8, 1.8, 3.2, 5.2];
   const LANE_EV = [1.7 * 1.18, 1.6 * 1.555, 1.65 * 1.18];
   const _base = new WeakMap();
   function baseFC(def) {
@@ -154,7 +155,7 @@
   }
   const bossHPFor = (def, star) => Math.round(baseFC(def) * STAR_HP[star] / 10) * 10;
   // upgrade costs scale with the stage too: 1 unit = the coins of a Lv.0 full combo (coins = damage / 412),
-  // so the first ATK costs half a good run on every stage (the star 1 boss falls on about the 3rd try)
+  // so the first ATK costs half a good run on every stage (the star 3 boss falls on about the 3rd try)
   const nice = (x) => { const m = Math.pow(10, Math.max(0, Math.floor(Math.log10(Math.max(1, x))) - 1)); return Math.max(50, Math.round(x / m) * m); };
   const upCost = (u) => nice(baseFC(STG) / 412 * u.base / 5000 * Math.pow(u.k, P.lv[u.id]));
   const bossLabel = () => STG.bossName + (PROMO_MODE ? ' LV.5' : ' \u2605' + P.star);
@@ -1041,6 +1042,7 @@
     step(dt) { vstep(dt); return G.vt; },
     run(t1, dt) { dt = dt || 1 / 60; while (G.vt < t1 - 1e-6) vstep(Math.min(dt, t1 - G.vt)); return G.vt; },
     audio(sec) { return Snd.renderLog(sec); },
+    starHP(star) { return bossHPFor(STG, star); }, // stagecheck: boss HP of this stage at a given ★
   };
 
   // ------------------------------------------------------------------ model viewer (QA)

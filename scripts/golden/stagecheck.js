@@ -149,10 +149,10 @@
       key('Space'); key('Space');
       if (G.st !== 'battle') R.err.push('could not start the battle (state ' + G.st + ')');
       // the boss is kept at full HP so the whole chart, every event and every section is played; G.run.dmg tells whether it would die
-      const t0 = G.vt; let k = 0, killBar = null;
+      const t0 = G.vt, HP3 = w.NSB.starHP(3); let k = 0, killBar = null;
       while (G.st !== 'result' && G.vt - t0 < END + 60) {
         if (G.st === 'battle') {
-          if (killBar === null && G.run.dmg >= G.bossMaxHP) killBar = (G.vt - G.T0) / BAR;
+          if (killBar === null && G.run.dmg >= HP3) killBar = (G.vt - G.T0) / BAR;
           G.bossHP = G.bossMaxHP;
         }
         if (G.st === 'relic') key('KeyA');
@@ -171,12 +171,12 @@
       if (hit + miss < G.notes.length) R.err.push((G.notes.length - hit - miss) + ' notes were never judged');
       const nev = (def.events || []).length;
       if (G.evI < nev) R.err.push('only ' + G.evI + ' of ' + nev + ' events ran');
-      // balance (issue #33): the ★1 boss has 1.8x the HP a Lv.0 full combo is expected to deal, so a perfect first run
-      // should NOT win (about 3 tries with upgrades). Warn only when it is clearly off: dies in one run, or far too tanky.
-      const pct = Math.round(100 * G.run.dmg / G.bossMaxHP);
-      if (killBar !== null) R.warn.push('a perfect run at upgrade Lv.0 already defeats the ★1 boss (bar ' + killBar.toFixed(1) + ') - too easy; the boss HP is meant to take about 3 tries');
-      else if (pct < 40) R.warn.push('a perfect run deals only ' + pct + '% of the ★1 boss HP - too hard (expected about 50-90%)');
-      R.info.push('autoplay: ' + hit + ' hit, ' + miss + ' missed; ' + G.evI + '/' + nev + ' events; perfect run deals ' + pct + '% of the ★1 boss HP' +
+      // balance (issue #33): ★1 falls on the first try; the ★3 boss has 1.8x the HP a Lv.0 full combo is expected to deal,
+      // so a perfect first run should NOT beat ★3 (about 3 tries with upgrades). Warn only when it is clearly off.
+      const pct = Math.round(100 * G.run.dmg / HP3);
+      if (killBar !== null) R.warn.push('a perfect run at upgrade Lv.0 already defeats the ★3 boss (bar ' + killBar.toFixed(1) + ') - too easy; the ★3 boss is meant to take about 3 tries');
+      else if (pct < 40) R.warn.push('a perfect run deals only ' + pct + '% of the ★3 boss HP - too hard (expected about 50-90%)');
+      R.info.push('autoplay: ' + hit + ' hit, ' + miss + ' missed; ' + G.evI + '/' + nev + ' events; perfect run deals ' + pct + '% of the ★3 boss HP' +
         (killBar === null ? '' : ' (defeated at bar ' + killBar.toFixed(1) + ' of ' + def.bars + ')'));
     } catch (e) {
       R.err.push('check crashed: ' + ((e && e.stack) || e));
