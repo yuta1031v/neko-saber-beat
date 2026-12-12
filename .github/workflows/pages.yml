@@ -1,0 +1,75 @@
+# GitHub Pages: main at the site root, plus a playable copy of every open PR at /pr/<number>/
+# so a stage can be tried on a phone before it is merged (docs/LOOP.md).
+# Needs Settings > Pages > Source = "GitHub Actions".
+# pull_request_target runs this file as it is on main and only COPIES the PR's files (nothing from the PR is executed here);
+# PRs from forks are skipped.
+name: pages
+
+on:
+  push:
+    branches: [main]
+  pull_request_target:
+    types: [opened, synchronize, reopened, closed]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+  pull-requests: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    env:
+      GH_TOKEN: ${{ github.token }}
+      REPO: ${{ github.repository }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+          fetch-depth: 1
+
+      - name: Build the site (main + open PRs)
+        run: |
+          set -euo pipefail
+          mkdir -p _site
+          git archive HEAD -- . ':!.github' | tar -x -C _site
+          gh pr list --repo "$REPO" --state open --limit 50 --json number,headRefName,isCrossRepository \
+            --jq '.[] | select(.isCrossRepository | not) | "\(.number) \(.headRefName)"' > prs.txt
+          while read -r num ref; do
+            [ -z "$num" ] && continue
+            git fetch --depth 1 origin "refs/heads/$ref" || { echo "skip PR $num ($ref)"; continue; }
+            mkdir -p "_site/pr/$num"
+            git archive FETCH_HEAD -- . ':!.github' ':!promo' ':!scripts' ':!docs' | tar -x -C "_site/pr/$num"
+            echo "PR $num ($ref) -> /pr/$num/"
+          done < prs.txt
+
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: _site
+
+      - id: deployment
+        uses: actions/deploy-pages@v4
+
+      - name: Comment the phone link on a new PR
+        if: github.event_name == 'pull_request_target' && (github.event.action == 'opened' || github.event.action == 'reopened') && !github.event.pull_request.head.repo.fork
+        env:
+          NUM: ${{ github.event.pull_request.number }}
+          BASE: ${{ steps.deployment.outputs.page_url }}
+        run: |
+          set -euo pipefail
+          stage=$(gh pr view "$NUM" --repo "$REPO" --json files --jq '[.files[].path | capture("^stages/s(?<n>[0-9]{3})\\.js$").n] | first // empty')
+          q="?debug=1"
+          [ -n "$stage" ] && q="?debug=1&stage=$((10#$stage))"
+          gh pr comment "$NUM" --repo "$REPO" --body "スマホで試遊: ${BASE}pr/${NUM}/${q}
+
+          - DEBUG パネル付きで起動します(普段のセーブとは別)。パネルの「ボス無敵」で曲の最後まで遊べます。
+          - push のたびに数分で更新されます。PR を閉じると消えます。"

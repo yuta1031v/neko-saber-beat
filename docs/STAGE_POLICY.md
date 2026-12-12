@@ -28,6 +28,9 @@ stages/
   _template.js        新しいステージのひな形(ゲームからは読み込まれない)
 scripts/golden/       golden.ps1(ステージ1・2の挙動が変わっていないか比べる)と stagecheck.ps1(ステージを自動プレイで確かめる)
 docs/STAGE_POLICY.md  この文書
+docs/QUEUE.md         Claude が次に作るステージの一覧(YS が編集)
+docs/LOOP.md          半自動ステージ制作ループの手順
+.github/workflows/pages.yml  GitHub Pages(main と、開いている PR ごとの試遊ページ /pr/<番号>/)
 ```
 
 - `stage_ice.js` と `boss_dog.js` の中身は s002.js に移し、2つのファイルは削除しました。
@@ -196,6 +199,7 @@ docs/STAGE_POLICY.md  この文書
 | | golden.ps1 | stagecheck.ps1 |
 |---|---|---|
 | Claude | `-Port 8819`(標準) | `-Port 8817`(標準) |
+| Claude(半自動ループ、docs/LOOP.md) | `-Port 8814` | `-Port 8815` |
 | Antigravity | `-Port 8818` | `-Port 8816` |
 
 **1ステージ = 1ブランチ = 1 PR**
