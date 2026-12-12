@@ -30,7 +30,8 @@ scripts/golden/       golden.ps1(ステージ1・2の挙動が変わっていな
 docs/STAGE_POLICY.md  この文書
 docs/QUEUE.md         Claude が次に作るステージの一覧(YS が編集)
 docs/LOOP.md          半自動ステージ制作ループの手順
-.github/workflows/pages.yml  GitHub Pages(main と、開いている PR ごとの試遊ページ /pr/<番号>/)
+.github/workflows/pages.yml  GitHub Pages(main と、開いている PR ごとの試遊ページ /pr/<番号>/)。main でだけ動く
+.github/workflows/pr-preview.yml  PR が開く・更新される・閉じるたびに pages.yml を動かし直す
 ```
 
 - `stage_ice.js` と `boss_dog.js` の中身は s002.js に移し、2つのファイルは削除しました。

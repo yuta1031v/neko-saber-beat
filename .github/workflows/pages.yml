@@ -1,15 +1,14 @@
 # GitHub Pages: main at the site root, plus a playable copy of every open PR at /pr/<number>/
 # so a stage can be tried on a phone before it is merged (docs/LOOP.md).
 # Needs Settings > Pages > Source = "GitHub Actions".
-# pull_request_target runs this file as it is on main and only COPIES the PR's files (nothing from the PR is executed here);
-# PRs from forks are skipped.
+# Runs only on main (the github-pages environment lets only main deploy). A PR does not deploy by itself:
+# pr-preview.yml asks this workflow to run again, and every run copies all open PRs.
+# Only the PRs' files are copied (nothing from a PR is executed here); PRs from forks are skipped.
 name: pages
 
 on:
   push:
     branches: [main]
-  pull_request_target:
-    types: [opened, synchronize, reopened, closed]
   workflow_dispatch:
 
 permissions:
@@ -59,17 +58,22 @@ jobs:
       - id: deployment
         uses: actions/deploy-pages@v4
 
-      - name: Comment the phone link on a new PR
-        if: github.event_name == 'pull_request_target' && (github.event.action == 'opened' || github.event.action == 'reopened') && !github.event.pull_request.head.repo.fork
+      - name: Comment the phone link on PRs that do not have it yet
         env:
-          NUM: ${{ github.event.pull_request.number }}
           BASE: ${{ steps.deployment.outputs.page_url }}
         run: |
           set -euo pipefail
-          stage=$(gh pr view "$NUM" --repo "$REPO" --json files --jq '[.files[].path | capture("^stages/s(?<n>[0-9]{3})\\.js$").n] | first // empty')
-          q="?debug=1"
-          [ -n "$stage" ] && q="?debug=1&stage=$((10#$stage))"
-          gh pr comment "$NUM" --repo "$REPO" --body "スマホで試遊: ${BASE}pr/${NUM}/${q}
+          while read -r num ref; do
+            [ -z "$num" ] && continue
+            [ -d "_site/pr/$num" ] || continue
+            if gh pr view "$num" --repo "$REPO" --json comments --jq '.comments[].body' | grep -q 'nsb-preview'; then continue; fi
+            stage=$(gh pr view "$num" --repo "$REPO" --json files --jq '[.files[].path | capture("^stages/s(?<n>[0-9]{3})\\.js$").n] | first // empty')
+            q="?debug=1"
+            [ -n "$stage" ] && q="?debug=1&stage=$((10#$stage))"
+            gh pr comment "$num" --repo "$REPO" --body "スマホで試遊: ${BASE}pr/${num}/${q}
 
           - DEBUG パネル付きで起動します(普段のセーブとは別)。パネルの「ボス無敵」で曲の最後まで遊べます。
-          - push のたびに数分で更新されます。PR を閉じると消えます。"
+          - push のたびに数分で更新されます。PR を閉じると消えます。
+          <!-- nsb-preview -->"
+            echo "commented on PR $num"
+          done < prs.txt
