@@ -171,9 +171,13 @@
       if (hit + miss < G.notes.length) R.err.push((G.notes.length - hit - miss) + ' notes were never judged');
       const nev = (def.events || []).length;
       if (G.evI < nev) R.err.push('only ' + G.evI + ' of ' + nev + ' events ran');
-      if (killBar === null) R.warn.push('a perfect run does not defeat the boss at LV.5 (damage ' + Math.round(100 * G.run.dmg / G.bossMaxHP) + '% of its HP)');
-      R.info.push('autoplay: ' + hit + ' hit, ' + miss + ' missed; ' + G.evI + '/' + nev + ' events; ' +
-        (killBar === null ? 'boss survives' : 'boss would be defeated at bar ' + killBar.toFixed(1) + ' of ' + def.bars));
+      // balance (issue #33): the ★1 boss has 1.8x the HP a Lv.0 full combo is expected to deal, so a perfect first run
+      // should NOT win (about 3 tries with upgrades). Warn only when it is clearly off: dies in one run, or far too tanky.
+      const pct = Math.round(100 * G.run.dmg / G.bossMaxHP);
+      if (killBar !== null) R.warn.push('a perfect run at upgrade Lv.0 already defeats the ★1 boss (bar ' + killBar.toFixed(1) + ') - too easy; the boss HP is meant to take about 3 tries');
+      else if (pct < 40) R.warn.push('a perfect run deals only ' + pct + '% of the ★1 boss HP - too hard (expected about 50-90%)');
+      R.info.push('autoplay: ' + hit + ' hit, ' + miss + ' missed; ' + G.evI + '/' + nev + ' events; perfect run deals ' + pct + '% of the ★1 boss HP' +
+        (killBar === null ? '' : ' (defeated at bar ' + killBar.toFixed(1) + ' of ' + def.bars + ')'));
     } catch (e) {
       R.err.push('check crashed: ' + ((e && e.stack) || e));
     } finally {
