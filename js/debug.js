@@ -46,6 +46,7 @@ window.NSBDebug = function (A) {
   });
   $('dGo').onclick = () => { stopRec(); st.errs = []; if (A.setStage(+$('dStg').value)) A.restart(); };
   $('dNoKill').onchange = () => A.setNoKill($('dNoKill').checked);
+  if (window.innerWidth < 600) $('dHide').onclick(); // phone: start folded (tap 開く to use it)
   $('dStart').onclick = () => { stopRec(); st.errs = []; A.restart(); };
   $('dStop').onclick = () => { stopRec(); A.stop(); };
   $('dAuto').onchange = () => { st.auto = $('dAuto').checked; G.notes.forEach((n) => { n.auto = st.auto; }); };
