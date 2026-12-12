@@ -8,7 +8,7 @@
   const M = {
     autopro: Qs.get('autopro') === '1', cap: Qs.get('cap') === '1', shot: parseInt(Qs.get('shot') || '0', 10),
     cover: Qs.get('cover') === '1', view: Qs.get('view') || '', t: Qs.get('t') !== null ? parseFloat(Qs.get('t')) : null,
-    nowait: Qs.get('nowait') === '1',
+    nowait: Qs.get('nowait') === '1', norender: Qs.get('norender') === '1', // norender: skip the 3D draw (headless stage check)
   };
   const V3 = THREE.Vector3;
   let SPB = Snd.SPB, BAR = Snd.BAR; // change per stage (applyStage)
@@ -873,7 +873,7 @@
     cp.x += sh * Math.sin(t * 91.7) * 0.6; cp.y += sh * Math.sin(t * 73.3 + 1.3) * 0.45;
     camera.position.copy(cp); camera.lookAt(cl);
     if (Math.abs(camera.fov - fov) > 0.01) { camera.fov = fov; camera.updateProjectionMatrix(); }
-    renderer.render(scene, camera);
+    if (!M.norender) renderer.render(scene, camera);
   }
 
   // ------------------------------------------------------------------ capture / shot API (deterministic virtual time)
