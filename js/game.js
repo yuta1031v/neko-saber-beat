@@ -973,6 +973,11 @@
       stageId: () => STG.id,
       setStage: (n) => { if (!StageKit.get(n)) return false; save.stage = n; save.unlocked = Math.max(save.unlocked || 1, n); store(); applyStage(n); return true; },
       setNoKill: (v) => { G.noKill = !!v; },
+      // "strength" back to a fresh save: upgrades, coins, boss level, run count (keeps language, timing offset, unlocked stages)
+      resetPower: () => {
+        save.lv = { atk: 0, split: 0, coin: 0, guard: 0 }; save.coins = 0; save.bossLv = 5; save.runs = 0; store();
+        G.coinShown = 0;
+      },
       // back to the title screen from anywhere (battle, tutorial, relic pick, result)
       toTitle: () => {
         G.notes.forEach((n) => { n.state = 3; freeVis(n); }); G.notes = []; timers.length = 0;
