@@ -4,7 +4,11 @@
    (works over http and file://; a missing file just means "that stage does not exist yet"). */
 (function () {
   'use strict';
-  const VERSION = '1'; // cache buster for stage files (bump when publishing)
+  const VERSION = '1'; // cache buster for stage files when FILES has no entry (local / file://)
+  // Filled in by the Pages build (.github/workflows/pages.yml): { stageId: content hash } for every stages/sNNN.js
+  // of that copy of the site. When it is set, a stage URL changes only when that file changes (phones keep the rest
+  // cached), and a stage that is not in the list is known to be missing without asking the server (no 404s).
+  const FILES = null;
 
   // ------------------------------------------------------------------ chart helpers (frozen: stage 1 and 2 charts depend on them)
   const seeded = (seed) => { let s = seed; return () => ((s = (s * 16807) % 2147483647) / 2147483647); };
@@ -39,10 +43,11 @@
     if (!(n >= 1)) return Promise.resolve(null);
     if (defs[n]) return Promise.resolve(defs[n]);
     if (missing[n]) return Promise.resolve(null);
+    if (FILES && !FILES[n]) { missing[n] = true; return Promise.resolve(null); }
     if (loading[n]) return loading[n];
     loading[n] = new Promise((resolve) => {
       const s = document.createElement('script');
-      s.src = 'stages/s' + pad3(n) + '.js?v=' + VERSION;
+      s.src = 'stages/s' + pad3(n) + '.js?v=' + ((FILES && FILES[n]) || VERSION);
       s.onload = () => {
         delete loading[n];
         if (!defs[n]) { missing[n] = true; console.warn('stages/s' + pad3(n) + '.js did not define stage ' + n); }
@@ -59,6 +64,23 @@
     return null;
   }
 
+  /* ids of every existing stage, ascending -> Promise<number[]>. Loads those stage files (debug stage list).
+     With FILES (Pages) this is exact. Without it (local server) stages are probed 10 at a time, and probing stops
+     after 20 missing numbers in a row, so a gap of up to 19 numbers (e.g. 3, then 11) is still found. */
+  async function ids() {
+    if (FILES) {
+      const list = Object.keys(FILES).map(Number).sort((a, b) => a - b);
+      return (await Promise.all(list.map(load))).filter(Boolean).map((d) => d.id);
+    }
+    const out = [];
+    for (let from = 1, empty = 0; empty < 2 && from <= 999; from += 10) {
+      const got = (await Promise.all(Array.from({ length: 10 }, (_, i) => load(from + i)))).filter(Boolean);
+      empty = got.length ? 0 : empty + 1;
+      got.forEach((d) => out.push(d.id));
+    }
+    return out;
+  }
+
   /* stage-only CSS (added once) */
   function css(id, text) {
     const elId = 'stagecss_' + id;
@@ -67,7 +89,7 @@
   }
 
   window.StageKit = {
-    version: VERSION, define, get, load, loadUpTo, css,
+    version: VERSION, define, get, load, loadUpTo, ids, css,
     rng: Object.freeze({ seeded, picker, other }),
     // engine registries, for `const { Snd, Theme, Boss, Events } = StageKit` in stage files
     Snd: window.Snd, Theme: window.Theme, Boss: window.Boss, Events: window.Events, Stage: window.Stage, Chars: window.Chars,

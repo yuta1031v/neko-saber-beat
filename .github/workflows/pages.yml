@@ -57,12 +57,35 @@ jobs:
             done
             echo "PR $num ($ref) -> /pr/$num/"
           done < prs.txt
-          # cache busting: phones keep Pages files for 10 minutes, so every build gets new script / stage URLs
-          v="${GITHUB_RUN_ID}"
-          find _site -name index.html -not -path '*/promo/*' | while read -r h; do
-            sed -i -E "s#(src=\"(js|vendor|stages)/[^\"?]+\.js)\"#\1?v=$v\"#g; s#(href=\"css/[^\"?]+\.css)\"#\1?v=$v\"#g" "$h"
+          # cache busting: phones keep Pages files for 10 minutes, so a changed file must get a new URL.
+          # Each URL carries a hash of that file's own content, so it changes only when the file changes:
+          # three.min.js, the engine and unchanged stages stay cached across deploys (every PR push redeploys the site).
+          h8() { sha256sum "$1" | cut -c1-10; }
+          # 1) js/stages.js: the { stage: hash } list for that copy of the site (StageKit.load uses it for stage URLs)
+          find _site -path '*/js/stages.js' -not -path '*/promo/*' | while read -r s; do
+            root=$(dirname "$(dirname "$s")"); map=""
+            for f in "$root"/stages/s[0-9][0-9][0-9].js; do
+              [ -f "$f" ] || continue
+              n=$((10#$(basename "$f" .js | cut -c2-)))
+              map="$map\"$n\":\"$(h8 "$f")\","
+            done
+            sed -i "s#const FILES = null;#const FILES = {${map%,}};#" "$s"
+            grep -q 'const FILES = {' "$s" || { echo "stage list not written in $s"; exit 1; }
           done
-          find _site -path '*/js/stages.js' | while read -r s; do sed -i "s/const VERSION = '[^']*';/const VERSION = '$v';/" "$s"; done
+          # 2) .glb models: a gzipped copy next to each (Pages does not compress .glb), read by js/glb_loader.js
+          find _site -name '*.glb' -not -path '*/promo/*' | while read -r m; do gzip -9 -n -c "$m" > "$m.gz"; done
+          find _site -path '*/js/glb_loader.js' -not -path '*/promo/*' | while read -r g; do
+            sed -i 's/const GZ = false;/const GZ = true;/' "$g"
+            grep -q 'const GZ = true;' "$g" || { echo "GZ not set in $g"; exit 1; }
+          done
+          # 3) index.html: ?v=<hash of that file> on every script / stylesheet (after 1 and 2, which change files)
+          find _site -name index.html -not -path '*/promo/*' | while read -r h; do
+            d=$(dirname "$h")
+            grep -oE '(src|href)="(js|vendor|stages|css)/[^"?]+\.(js|css)"' "$h" | sed -E 's/^[a-z]+="//; s/"$//' | sort -u | while read -r f; do
+              [ -f "$d/$f" ] || continue
+              sed -i "s#\"$f\"#\"$f?v=$(h8 "$d/$f")\"#g" "$h"
+            done
+          done
 
       - uses: actions/upload-pages-artifact@v3
         with:

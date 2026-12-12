@@ -40,15 +40,27 @@ window.NSBDebug = function (A) {
   bind('dEx', (v) => A.setWin(v / 1000, null));
   bind('dGd', (v) => A.setWin(null, v / 1000));
   const stopRec = () => { if (!st.rec) return; st.rec = false; $('dRec').textContent = '録音開始'; st.chart.sort((a, b) => a[0] - b[0]); persist(); };
-  $('dHide').onclick = () => { const b = $('dBody'); b.hidden = !b.hidden; $('dHide').textContent = b.hidden ? '開く' : '隠す'; el.style.width = b.hidden ? 'auto' : '230px'; };
-  // stage test-play: pick any existing stage (locked or not) and start it at once
-  A.stages().then((list) => {
-    $('dStg').innerHTML = list.map((s) => `<option value="${s.id}">${s.id}  ${s.name}</option>`).join('');
-    $('dStg').value = A.stageId();
-  });
+  // stage test-play: pick any existing stage (locked or not) and start it at once.
+  // The list reads every stage file, so it is loaded only when the panel is opened (or the list is tapped),
+  // not at page load: until then it holds just the current stage.
+  let listAsked = false;
+  const showCur = () => { const c = A.stageId(); $('dStg').innerHTML = `<option value="${c}">${c}</option>`; };
+  const loadList = () => {
+    if (listAsked) return; listAsked = true;
+    $('dStg').innerHTML = '<option>読込中…</option>';
+    A.stages().then((list) => {
+      $('dStg').innerHTML = list.map((s) => `<option value="${s.id}">${s.id}  ${s.name}</option>`).join('');
+      $('dStg').value = A.stageId();
+    }).catch(() => { listAsked = false; showCur(); });
+  };
+  showCur();
+  $('dStg').addEventListener('focus', loadList);
+  $('dStg').addEventListener('pointerdown', loadList);
+  $('dHide').onclick = () => { const b = $('dBody'); b.hidden = !b.hidden; $('dHide').textContent = b.hidden ? '開く' : '隠す'; el.style.width = b.hidden ? 'auto' : '230px'; if (!b.hidden) loadList(); };
   $('dGo').onclick = () => { stopRec(); st.errs = []; if (A.setStage(+$('dStg').value)) A.restart(); };
   $('dNoKill').onchange = () => A.setNoKill($('dNoKill').checked);
   if (window.innerWidth < 600) $('dHide').onclick(); // phone: start folded (tap 開く to use it)
+  else loadList(); // PC: the panel starts open
   $('dTitle').onclick = () => { stopRec(); A.toTitle(); };
   $('dReset').onclick = () => { if (!confirm('強化・コイン・ボスLv を最初に戻します（ステージ解放と言語・ずれ補正はそのまま）')) return; stopRec(); A.resetPower(); A.toTitle(); };
   $('dStart').onclick = () => { stopRec(); st.errs = []; A.restart(); };
