@@ -772,7 +772,7 @@
     if (killed && G.starGain) $('resSub').innerHTML = T().rescued + '<br><b class="starGain">' + (G.starGain === 5 ? SVG.crown + ' ' + T().crownGet : T().starClear(G.starGain, save.totalStars)) + '</b>';
     $('resStats').innerHTML = `<div><small>${T().stDmg}</small><b>${short(G.run.dmg)}</b></div><div><small>${T().stCombo}</small><b>${G.run.maxCombo}</b></div><div><small>${T().stCoin}</small><b>${short(G.run.coins)}</b></div>`;
     renderTree();
-    G.lastKilled = killed; $('retryBtn').textContent = retryLabel();
+    G.lastKilled = killed; $('retryBtn').textContent = retryLabel(); showStarBtn();
     $('resHint').textContent = T().hint;
     $('result').classList.remove('hide');
   }
@@ -807,6 +807,15 @@
     showBanner(T().battle, 1.1);
   }
   $('retryBtn').addEventListener('pointerdown', (e) => { e.stopPropagation(); retry(); });
+  // after the first clear the main button goes to the next stage; this one stays here and fights the next star
+  // (made here so index.html stays untouched)
+  const starBtn = document.createElement('button'); starBtn.id = 'starBtn'; starBtn.className = 'btn-s hide';
+  $('retryBtn').after(starBtn);
+  starBtn.addEventListener('pointerdown', (e) => { e.stopPropagation(); save.stage = STG.id; store(); retry(); });
+  function showStarBtn() {
+    const on = !!(G.lastKilled && save.stage !== STG.id && StageKit.get(save.stage));
+    starBtn.classList.toggle('hide', !on); if (on) starBtn.textContent = T().nextStar(P.star);
+  }
 
   // ------------------------------------------------------------------ banner helper
   let bannerUntil = 0;
@@ -817,7 +826,7 @@
     $('app').classList.toggle('ja', lang === 'ja');
     $('tagline').textContent = T().tag; $('ctrlHint').textContent = T().ctrl; $('playBtn').textContent = T().play; $('skipBtn').textContent = T().skip;
     $('endTag').textContent = T().promoTag;
-    if (G.st === 'result') { renderTree(); $('retryBtn').textContent = retryLabel(); $('resHint').textContent = T().hint; }
+    if (G.st === 'result') { renderTree(); $('retryBtn').textContent = retryLabel(); showStarBtn(); $('resHint').textContent = T().hint; }
     $('stagesBtn').textContent = T().stages;
     if (SEL.open) renderSelect();
     showStageBtn();
