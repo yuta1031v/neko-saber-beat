@@ -133,6 +133,7 @@ button { font-family: inherit; font-weight: 900; cursor: pointer; border: none; 
 .up .tx i { display: block; font-style: normal; font-size: calc(var(--u)*2.7); color: #bfd4ff; font-family: "Segoe UI", "Yu Gothic UI", sans-serif; font-weight: 700; }
 .up .tx em { display: block; font-style: normal; font-size: calc(var(--u)*3.3); color: #ffe46b; }
 #retryBtn { margin-top: calc(var(--u)*2); font-size: calc(var(--u)*6.6); padding: calc(var(--u)*2.2) calc(var(--u)*9); }
+#starBtn { display: block; margin: calc(var(--u)*1.8) auto 0; font-size: calc(var(--u)*4.6); padding: calc(var(--u)*1.4) calc(var(--u)*7); border-color: #ffd65a; color: #ffe46b; }
 
 #banner { position: absolute; left: 0; right: 0; top: 19%; text-align: center; z-index: 7; pointer-events: none; font-size: calc(var(--u) * 8.4); line-height: 1.05; color: #fff;
   -webkit-text-stroke: calc(var(--u) * 1.6) #3a0a5a; paint-order: stroke fill; text-shadow: 0 0 calc(var(--u)*4) rgba(255,90,200,.9); animation: bannerIn .5s cubic-bezier(.2,1.6,.4,1); }
