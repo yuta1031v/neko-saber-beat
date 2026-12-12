@@ -250,9 +250,43 @@
     return S;
   }
 
-  /* switch the scenery (castle / ice ...). Theme builders register in Stage.builders and are built on first use. */
+  /* free a theme / boss group: geometries, materials and their textures (the shared cached textures stay) */
+  function disposeGroup(group) {
+    const keep = new Set([glowTex.t, bandTex.t, _gradMap].filter(Boolean)), seen = new Set();
+    const freeMat = (m) => {
+      if (!m || seen.has(m)) return; seen.add(m);
+      Object.keys(m).forEach((k) => { const v = m[k]; if (v && v.isTexture && !keep.has(v) && !seen.has(v)) { seen.add(v); v.dispose(); } });
+      if (m.uniforms) Object.keys(m.uniforms).forEach((k) => { const v = m.uniforms[k] && m.uniforms[k].value; if (v && v.isTexture && !keep.has(v) && !seen.has(v)) { seen.add(v); v.dispose(); } });
+      m.dispose();
+    };
+    group.traverse((o) => {
+      if (o.geometry && !seen.has(o.geometry)) { seen.add(o.geometry); o.geometry.dispose(); }
+      if (Array.isArray(o.material)) o.material.forEach(freeMat); else freeMat(o.material);
+    });
+    if (group.parent) group.parent.remove(group);
+  }
+
+  /* themes by name. build(scene, S) adds its own group to the scene and returns
+     { group, fog, bg, hemi: [sky, ground], torches?, update?(t, beatPhase), dispose?() }.
+     Built on first use; only castle (built in) and the current theme stay alive, the previous one is disposed
+     (its dispose(), or the whole group when it has none). */
+  const Theme = {
+    register(name, build) {
+      if (name === 'castle' || Object.prototype.hasOwnProperty.call(Stage.builders, name)) throw new Error('theme already registered: ' + name);
+      if (typeof build !== 'function') throw new Error('theme ' + name + ': build must be a function');
+      Stage.builders[name] = build;
+    },
+    has(name) { return name === 'castle' || Object.prototype.hasOwnProperty.call(Stage.builders, name); },
+  };
+
+  /* switch the scenery (castle / ice ...). Theme builders register through Theme.register and are built on first use. */
   function setTheme(S, name) {
     if (!S.themes[name]) { const b = Stage.builders[name]; if (!b) return; S.themes[name] = b(S.scene, S); }
+    Object.keys(S.themes).forEach((k) => {
+      if (k === name || k === 'castle') return;
+      const old = S.themes[k]; delete S.themes[k];
+      if (old.dispose) old.dispose(); else disposeGroup(old.group);
+    });
     Object.keys(S.themes).forEach((k) => { S.themes[k].group.visible = k === name; });
     const th = S.themes[name];
     S.theme = name; S.torches = th.torches || [];
@@ -271,5 +305,6 @@
     S.laneFlash.forEach((m) => { m.material.opacity *= 0.86; });
   }
 
-  window.Stage = { builders: {}, setTheme, build, update, stoneTex, toon, toonGradient, glowTex, bandTex, canvasTex, addMat, LANE_X, JZ, CAT_Z, BOSS_Z };
+  window.Stage = { builders: {}, setTheme, build, update, disposeGroup, stoneTex, toon, toonGradient, glowTex, bandTex, canvasTex, addMat, LANE_X, JZ, CAT_Z, BOSS_Z };
+  window.Theme = Theme;
 })();

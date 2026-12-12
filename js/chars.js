@@ -153,5 +153,21 @@
     return out;
   }
 
+  /* bosses by name. def = { make() -> THREE.Object3D, glow: 0xRRGGBB, dispose?(root) }.
+     make() is called when a stage first needs the boss. The model must use the cat node names
+     (Root > Body > Head / ArmL / ArmR / Tail) so Chars.Rig can animate it, and userData.mat on meshes so
+     Chars.toonify can shade it. Bosses that are not built in are disposed when the stage switches away
+     (dispose(root), or the whole model when it has none). 'cat' (the .glb) is registered by game.js. */
+  const bossDefs = {};
+  const Boss = {
+    register(name, def) {
+      if (Object.prototype.hasOwnProperty.call(bossDefs, name)) throw new Error('boss already registered: ' + name);
+      if (!def || typeof def.make !== 'function') throw new Error('boss ' + name + ': def.make must be a function');
+      bossDefs[name] = def;
+    },
+    get(name) { return Object.prototype.hasOwnProperty.call(bossDefs, name) ? bossDefs[name] : null; },
+  };
+
   window.Chars = { loadAll, Rig, makeCage, toonify };
+  window.Boss = Boss;
 })();

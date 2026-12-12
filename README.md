@@ -15,14 +15,13 @@ Run the local server script in PowerShell:
 
 ## Stages
 
-| # | Stage | Song | Boss |
-|---|---|---|---|
-| 1 | Moonlit Castle | 128 BPM | Dark Cat |
-| 2 | Ice Cave | 150 BPM, feint notes, slow section, FREEZE + speed-up finale | Ice Dog |
+One stage = one file: see [`stages/`](stages/) (song, chart, boss, scenery and events of each stage).
+To add a stage, copy `stages/_template.js` to `stages/sNNN.js`; no other file changes.
+Rules for working on stages: [docs/STAGE_POLICY.md](docs/STAGE_POLICY.md).
 
 Clearing a stage unlocks the next one (pick unlocked stages on the title screen).
 Jump straight to a stage for testing: `index.html?stage=2`.
-Stage data lives in `js/stages.js`; to add a stage, add a song in `js/audio.js`, a theme in `Stage.builders`, a boss, and one entry in `STAGES`.
+Check that stage 1 and 2 still behave the same: `powershell -ExecutionPolicy Bypass -File scripts\golden\golden.ps1`.
 
 ## Screenshots
 

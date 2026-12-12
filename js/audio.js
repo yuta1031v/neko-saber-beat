@@ -227,7 +227,7 @@
   }
 
 
-  // ---------------------------------------------------------------- stage 2 song: "ICE CAVE" (E minor, fast, with a freeze stop and a key change)
+  // ---------------------------------------------------------------- shared voice: glassy music-bus bell (first used by stage 2)
   function chime(g, t, m, v = 1, dec = 0.5) { // glassy music-bus bell
     const c = g.ctx, f = mtof(m);
     [[1, 1], [2.76, 0.35], [5.4, 0.15]].forEach(([r, a]) => {
@@ -235,96 +235,8 @@
       o.connect(e); e.connect(g.music); e.connect(g.verbIn); e.connect(g.delay);
     });
   }
-  const PROG_ICE = [
-    { root: 40, chord: [59, 64, 67] }, // Em
-    { root: 36, chord: [60, 64, 67] }, // C
-    { root: 45, chord: [57, 60, 64] }, // Am
-    { root: 47, chord: [59, 63, 66] }, // B
-  ];
-  const ICE_CHORUS = [
-    [[0, 76, 2], [2, 79, 2], [4, 83, 3], [7, 81, 1], [8, 79, 2], [10, 78, 2], [12, 76, 4]],
-    [[0, 76, 2], [2, 79, 2], [4, 84, 3], [7, 83, 1], [8, 79, 4], [12, 76, 2], [14, 79, 2]],
-    [[0, 81, 3], [3, 79, 3], [6, 76, 2], [8, 72, 2], [10, 76, 2], [12, 81, 4]],
-    [[0, 83, 4], [4, 78, 2], [6, 81, 2], [8, 75, 4], [12, 78, 2], [14, 83, 2]],
-  ];
-  const ICE_VERSE = [
-    [[0, 64, 4], [4, 67, 2], [6, 71, 2], [8, 69, 6], [14, 67, 2]],
-    [[0, 64, 6], [8, 60, 4], [12, 64, 4]],
-    [[0, 69, 4], [4, 72, 2], [6, 76, 2], [8, 74, 4], [12, 72, 4]],
-    [[0, 71, 6], [8, 75, 4], [12, 78, 4]],
-  ];
-  function iceBar(g, t0, sec, i) {
-    const key = sec === 'finale' || sec === 'end' ? 2 : 0; // finale jumps up a whole step
-    const P = PROG_ICE[i % 4], ch = { root: P.root + key, chord: P.chord.map((m) => m + key) }, s16 = SPB / 4;
-    const drums = (sn, hats16, openOff, kv = 1) => {
-      for (let b = 0; b < 4; b++) {
-        kick(g, t0 + b * SPB, kv);
-        if (sn && (b === 1 || b === 3)) { snare(g, t0 + b * SPB, 0.9); clap(g, t0 + b * SPB, 0.6); }
-      }
-      const n = hats16 ? 16 : 8;
-      for (let h = 0; h < n; h++) { const off = hats16 ? h % 4 === 2 : h % 2 === 1; hat(g, t0 + h * (BAR / n), openOff && off, off ? 1 : 0.55); }
-    };
-    const bassLine = (v, oct) => { for (let e = 0; e < 8; e++) bass(g, t0 + e * SPB / 2, ch.root + (oct && e % 2 ? 12 : 0), SPB / 2 * 0.9, v); };
-    const mel = (M, v, br) => M[i % 4].forEach(([st, m, l]) => lead(g, t0 + st * s16, m + key, l * s16 * 0.92, v, br));
-    const sparkle = (v, every) => { for (let k = 0; k < 16; k += every) chime(g, t0 + k * s16, ch.chord[(k / every) % 3] + 24, v, 0.35); };
-    const arp = (v) => { for (let k = 0; k < 16; k++) pluck(g, t0 + k * s16, ch.chord[k % 3] + 12 + (k % 8 >= 4 ? 12 : 0), v); };
-    switch (sec) {
-      case 'tut':
-        drums(i % 2 === 1, false, false, 0.85); bassLine(0.6, false); pad(g, t0, ch.chord, BAR, 0.7); sparkle(0.5, 4);
-        return true;
-      case 'intro':
-        if (i === 0) { impact(g, t0, 0.8); for (let k = 0; k < 6; k++) chime(g, t0 + k * s16 * 1.5, 95 - k * 3, 0.9, 0.6); }
-        if (i >= 2) drums(i === 3, false, false); else { kick(g, t0); kick(g, t0 + SPB * 2); }
-        bassLine(0.8, i >= 2); pad(g, t0, ch.chord, BAR, 0.9); sparkle(0.8, 2);
-        if (i === 3) riser(g, t0 + SPB * 2, SPB * 2, 0.7);
-        return true;
-      case 'verse':
-        drums(true, false, true); bassLine(1, true); pad(g, t0, ch.chord, BAR, 0.75); mel(ICE_VERSE, 0.85, 0.9); sparkle(0.45, 4);
-        if (i % 4 === 0) crash(g, t0, 0.6);
-        return true;
-      case 'break':
-        pad(g, t0, ch.chord.map((m) => m + 12), BAR, 1.2); sparkle(0.9, 1);
-        if (i === 1) { riser(g, t0, BAR); for (let k = 0; k < 16; k++) snare(g, t0 + BAR / 2 + k * s16 / 2, 0.25 + k / 20); }
-        return true;
-      case 'chorus':
-        drums(true, true, true); bassLine(1.05, true); pad(g, t0, ch.chord, BAR, 1); mel(ICE_CHORUS, 1, 1.15); arp(0.9);
-        if (i % 4 === 0) crash(g, t0, 0.8);
-        return true;
-      case 'slow': // half-time: everything suddenly feels twice as slow
-        kick(g, t0, 1.1); snare(g, t0 + SPB * 2, 1); clap(g, t0 + SPB * 2, 0.8);
-        for (let h = 0; h < 4; h++) hat(g, t0 + h * SPB, h % 2 === 1, 0.6);
-        bass(g, t0, ch.root, BAR * 0.95, 0.9); pad(g, t0, ch.chord, BAR, 1.3);
-        lead(g, t0, ch.chord[2] + 12, SPB * 1.9, 0.8, 0.8); lead(g, t0 + SPB * 2, ch.chord[1] + 12, SPB * 1.9, 0.8, 0.8);
-        chime(g, t0 + SPB, ch.chord[0] + 24, 0.8, 0.9); chime(g, t0 + SPB * 3, ch.chord[2] + 24, 0.8, 0.9);
-        if (i === 0) crash(g, t0, 0.7);
-        return true;
-      case 'build':
-        drums(true, i === 1, false); bassLine(1, true); pad(g, t0, ch.chord, BAR, 0.9);
-        for (let k = 0; k < 8; k++) lead(g, t0 + k * SPB / 2, [64, 67, 71, 76, 79, 83, 79, 76][k] + (i ? 2 : 0), SPB * 0.4, 0.7, 1.1);
-        if (i === 1) { riser(g, t0, BAR, 0.9); for (let k = 0; k < 8; k++) snare(g, t0 + BAR / 2 + k * s16, 0.3 + k / 12); }
-        return true;
-      case 'freeze': // the whole song freezes: one crackle, silence, then a rush back in
-        for (let k = 0; k < 10; k++) chime(g, t0 + k * 0.045, 100 - k * 2, 0.7, 0.4);
-        riser(g, t0 + SPB * 2, SPB * 2, 1.1);
-        for (let k = 0; k < 8; k++) snare(g, t0 + SPB * 3 + k * s16 / 2, 0.3 + k * 0.08);
-        return true;
-      case 'finale':
-        drums(true, true, true, 1.05); bassLine(1.1, true); pad(g, t0, ch.chord, BAR, 1.05); mel(ICE_CHORUS, 1.05, 1.25); arp(1); sparkle(0.5, 4);
-        if (i % 4 === 0) crash(g, t0, i === 0 ? 1 : 0.8);
-        if (i === 7) for (let k = 0; k < 8; k++) snare(g, t0 + BAR / 2 + k * s16, 0.35 + k / 12);
-        return true;
-      case 'end':
-        impact(g, t0); pad(g, t0, [54, 61, 66, 69, 73], BAR * 1.5, 1.2); chime(g, t0, 90, 1.1, 1.2); chime(g, t0 + 0.12, 97, 1, 1.2);
-        return true;
-      case 'lounge':
-        for (let h = 0; h < 8; h++) hat(g, t0 + h * SPB / 2, false, 0.3);
-        pad(g, t0, ch.chord, BAR, 0.6); if (i % 2 === 0) bass(g, t0, ch.root, BAR * 0.9, 0.5);
-        chime(g, t0, ch.chord[2] + 24, 0.4, 0.8);
-        return true;
-      default: return false; // fanfare / logo / promo bars reuse the castle song
-    }
-  }
-  const SONGS = { castle: null, ice: iceBar };
+  // songs by name; castle is built in (scheduleBar falls back to castleBar), the rest register through Snd.registerSong
+  const SONGS = { castle: null };
 
   // ---------------------------------------------------------------- SFX
   const SFX = {
@@ -445,6 +357,18 @@
   // ---------------------------------------------------------------- public API
   const Snd = {
     BPM, SPB, BAR, ctx: null, g: null, virtual: false, log: [], vtime: 0, musicT0: 0, song: 'castle',
+    /* building blocks for stage songs (stages/sNNN.js). Every voice takes (g, t, ...): g = the graph the bar is
+       scheduled into (g.ctx, g.music, g.duck, g.sfx, g.verbIn, g.delay, g.noise). Read Snd.SPB / Snd.BAR inside the
+       bar function: they follow the stage tempo. */
+    voices: Object.freeze({ mtof, env, osc, noiseSrc, filt, kick, snare, clap, hat, crash, riser, impact, bass, lead, pluck, pad, bell, chime }),
+    /* fn(g, t0, sec, i) schedules one bar and returns true; return false for a section it does not handle
+       (tut, lounge, fanfare, logo, promo bars ...) and the built-in castle song plays it instead */
+    registerSong(name, fn) {
+      if (Object.prototype.hasOwnProperty.call(SONGS, name)) throw new Error('song already registered: ' + name);
+      if (typeof fn !== 'function') throw new Error('song ' + name + ': fn must be a function');
+      SONGS[name] = fn;
+    },
+    hasSong(name) { return Object.prototype.hasOwnProperty.call(SONGS, name); },
     /* change the song tempo (each stage has its own BPM) */
     setTempo(bpm) {
       BPM = bpm; SPB = 60 / BPM; BAR = SPB * 4;

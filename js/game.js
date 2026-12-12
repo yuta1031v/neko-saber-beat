@@ -66,11 +66,12 @@
   const DEBUG = new URLSearchParams(location.search).get('debug') === '1' && !PROMO_MODE;
   let save = { coins: 0, lv: { atk: 0, split: 0, coin: 0, guard: 0 }, bossLv: 5, runs: 0, lang: 'en', offset: 0, stage: 1, unlocked: 1 };
   if (!PROMO_MODE) { try { const s = JSON.parse(localStorage.getItem(SAVE_KEY) || 'null'); if (s && s.lv) save = Object.assign(save, s); } catch (e) { /* ignore */ } }
-  // ?stage=2 jumps straight to that stage (and unlocks it) - handy for testing on a phone
-  const NSTG = STAGES.length;
-  if (!PROMO_MODE && Qs.get('stage')) { const n = Math.max(1, Math.min(NSTG, parseInt(Qs.get('stage'), 10) || 1)); save.stage = n; save.unlocked = Math.max(save.unlocked || 1, n); }
-  save.stage = Math.max(1, Math.min(NSTG, save.stage || 1)); save.unlocked = Math.max(save.stage, Math.min(NSTG, save.unlocked || 1));
-  let STG = STAGES[0];
+  // ?stage=2 jumps straight to that stage (and unlocks it) - handy for testing on a phone.
+  // Stage files load on demand (StageKit): boot() moves save.stage to the highest existing stage <= it.
+  // save.unlocked is never lowered (a branch or build with fewer stages must not eat progress).
+  if (!PROMO_MODE && Qs.get('stage')) save.stage = Math.max(1, parseInt(Qs.get('stage'), 10) || 1);
+  save.stage = Math.max(1, save.stage || 1);
+  let STG = StageKit.get(1);
   const store = () => { if (!PROMO_MODE) try { localStorage.setItem(SAVE_KEY, JSON.stringify(save)); } catch (e) { /* ignore */ } };
   let lang = (Qs.get('lang') || save.lang || 'en') === 'ja' ? 'ja' : 'en';
   const T = () => TXT[lang];
@@ -146,21 +147,27 @@
       glow.scale.set(0.8, 0.8, 1); scene.add(glow);
       return Object.assign({}, d, { root, rig, tip, glow, yaw0: d.yaw });
     });
-    // one entry per boss; applyStage() shows the right one
-    bosses.cat = { root: models.boss, glow: 0x9a5cff };
-    bosses.dog = { root: Chars.makeDog(), glow: 0x5fd8ff };
-    Object.keys(bosses).forEach((k) => {
-      const b = bosses[k];
-      b.root.position.set(0, BY, BZ); b.root.scale.setScalar(BOSS_S); b.root.visible = false; scene.add(b.root);
-      b.rig = new Chars.Rig(b.root, 'boss');
-    });
-    boss = bosses.cat; boss.root.visible = true;
+    // bosses are made when a stage first needs them (Boss.register in the stage file); the .glb dark cat is built in
+    Boss.register('cat', { make: () => models.boss, glow: 0x9a5cff, builtin: true });
+    boss = getBoss('cat'); boss.root.visible = true;
     bossGlow = FX.sprite(0x9a5cff); bossGlow.scale.set(9, 9, 1); bossGlow.position.set(0, 3.2, BZ - 0.8); bossGlow.material.opacity = 0.16; scene.add(bossGlow);
     cage = Chars.makeCage(); cage.position.set(0, 7.5 + CY, BZ - 3.4); scene.add(cage);
     princess = { root: models.princess };
     princess.root.scale.setScalar(1.0); princess.root.position.set(0, -1.55, 0); cage.add(princess.root); cage.scale.setScalar(1.12);
     princess.rig = new Chars.Rig(princess.root, 'princess');
     princess.vel = 0;
+  }
+  function getBoss(name) {
+    if (bosses[name]) return bosses[name];
+    const def = Boss.get(name); if (!def) return null;
+    const root = def.make();
+    root.position.set(0, BY, BZ); root.scale.setScalar(BOSS_S); root.visible = false; scene.add(root);
+    return (bosses[name] = { name, def, root, glow: def.glow, rig: new Chars.Rig(root, 'boss') });
+  }
+  function dropBoss(b) { // free a boss the next stage does not use (built-in ones stay)
+    if (b.def.builtin) return;
+    delete bosses[b.name];
+    if (b.def.dispose) { scene.remove(b.root); b.def.dispose(b.root); } else Stage.disposeGroup(b.root);
   }
   function resetActors() {
     Object.keys(bosses).forEach((k) => { bosses[k].root.visible = false; });
@@ -173,9 +180,10 @@
   }
 
 
-  // ------------------------------------------------------------------ stages (song / tempo / scenery / boss come from js/stages.js)
+  // ------------------------------------------------------------------ stages (song / tempo / scenery / boss come from stages/sNNN.js)
+  // applyStage needs the stage loaded already (StageKit.load); stage 1 always is
   function applyStage(n) {
-    const next = STAGES[Math.max(1, Math.min(NSTG, n)) - 1];
+    const next = StageKit.get(n) || StageKit.get(1);
     const oldBar = BAR;
     STG = next;
     Snd.setTempo(STG.bpm); Snd.song = STG.song;
@@ -183,7 +191,8 @@
     // keep the music clock continuous: the next bar to schedule starts where the last scheduled one ended
     if (G.musicOn && oldBar !== BAR) G.nextBar = Math.ceil(G.nextBar * oldBar / BAR - 1e-6);
     Stage.setTheme(S, STG.theme);
-    if (boss && bosses[STG.boss] && boss !== bosses[STG.boss]) { boss.root.visible = false; boss = bosses[STG.boss]; }
+    const nb = getBoss(STG.boss);
+    if (boss && nb && boss !== nb) { const old = boss; old.root.visible = false; boss = nb; dropBoss(old); }
     if (boss) { boss.root.visible = true; bossGlow.material.color.setHex(boss.glow); }
     renderer.setClearColor(S.themes[STG.theme].bg);
     $('bossName').textContent = STG.bossName + ' LV.' + save.bossLv;
@@ -201,15 +210,7 @@
       const e = ev[G.evI++], tx = e.text ? e.text[lang] : null;
       if (G.st !== 'battle' && G.st !== 'relic') continue;
       const ban = tx ? tx[0] + (tx[1] ? '<small>' + tx[1] + '</small>' : '') : '';
-      if (e.fx === 'banner') showBanner(ban, 1.6);
-      else if (e.fx === 'freeze') {
-        showBanner(ban, 1.3); $('frost').classList.add('on'); Snd.play('freeze'); Snd.play('howl');
-        boss.rig.cheer = 1; G.shake = Math.max(G.shake, 0.3); FX2D.flash('#bff4ff', 0.35);
-      } else if (e.fx === 'speedup') {
-        $('frost').classList.remove('on'); boss.rig.cheer = 0; G.enraged = 1;
-        showBanner(ban, 1.3); FX2D.flash('#ffffff', 0.45); G.shake = Math.max(G.shake, 0.4);
-        FX.ring(new V3(0, 0.3, BZ), 0x8ff4ff, 9, 0.5); Snd.play('stomp');
-      }
+      Events.run(e, { G, boss, html: ban, banner: showBanner, el: $ }); // js/events.js (built in) or the stage file
     }
   }
 
@@ -573,6 +574,7 @@
   $('skipBtn').addEventListener('pointerdown', (e) => { e.stopPropagation(); skipTutorial(); });
 
   function startBattle() {
+    StageKit.load(STG.id + 1); // prefetch: at the victory the next stage must already be known to exist
     G.B0 = Math.ceil((G.t + 1.0) / BAR); G.T0 = G.B0 * BAR;
     // make sure no bar between now and B0 gets scheduled as anything but a tut/lounge bar
     G.notes = (DBG && DBG.chart(G.T0)) || buildChart(G.T0);
@@ -666,8 +668,12 @@
     if (e > (G.promo ? 0.9 : 1.2) && !v.banner) { v.banner = true; showBanner(T().rescued + '<small>' + T().bossDown + '</small>', G.promo ? 1.2 : 2.8); }
     if (!G.promo && e > 4.6 && !v.done) {
       v.done = true; save.bossLv++;
-      if (STG.id < NSTG) { save.stage = STG.id + 1; save.unlocked = Math.max(save.unlocked || 1, save.stage); }
-      endRun(true);
+      // the next stage was prefetched at the battle start; wait for it if it is still loading (slow network)
+      const id = STG.id;
+      StageKit.load(id + 1).then((nx) => {
+        if (nx) { save.stage = id + 1; save.unlocked = Math.max(save.unlocked || 1, save.stage); }
+        endRun(true);
+      });
     }
   }
 
@@ -685,7 +691,7 @@
     $('result').classList.remove('hide');
   }
   function retryLabel() {
-    const nx = save.stage !== STG.id ? STAGES[save.stage - 1] : null;
+    const nx = save.stage !== STG.id ? StageKit.get(save.stage) : null;
     return G.lastKilled ? (nx ? T().nextStage(nx.id, nx.name[lang]) : T().next(save.bossLv)) : T().retry;
   }
   function renderTree() {
@@ -707,7 +713,7 @@
   function retry() {
     $('result').classList.add('hide');
     FX.clear(); FX2D.clear();
-    if (save.stage !== STG.id) { applyStage(save.stage); timers.length = 0; }
+    if (save.stage !== STG.id) { if (StageKit.get(save.stage)) { applyStage(save.stage); timers.length = 0; } else save.stage = STG.id; }
     resetActors(); newRun();
     $("pads").style.opacity = 1;
     G.victoryBar = null;
@@ -742,9 +748,16 @@
   showOffset();
   $('playBtn').addEventListener('pointerdown', (e) => { e.stopPropagation(); startGame(); });
   // title: pick any unlocked stage (the scenery changes behind the title right away)
-  $('stageBtn').addEventListener('pointerdown', (e) => {
-    e.stopPropagation(); if (G.st !== 'title') return;
-    save.stage = save.stage % (save.unlocked || 1) + 1; store(); applyStage(save.stage); newRun(); Snd.play('card');
+  // (stage files load on demand: an unlocked stage whose file is missing in this build wraps back to stage 1)
+  let stageBusy = false;
+  $('stageBtn').addEventListener('pointerdown', async (e) => {
+    e.stopPropagation(); if (G.st !== 'title' || stageBusy) return;
+    stageBusy = true;
+    let n = save.stage % (save.unlocked || 1) + 1;
+    if (!(await StageKit.load(n))) n = 1;
+    stageBusy = false;
+    if (G.st !== 'title') return;
+    save.stage = n; store(); applyStage(save.stage); newRun(); Snd.play('card');
   });
 
   // ------------------------------------------------------------------ promo (15s) & cover loop scripting
@@ -910,6 +923,10 @@
     resize();
     await buildActors();
     $('loading').classList.add('hide');
+    if (!PROMO_MODE && !M.view) { // the saved (or ?stage=) stage, or the highest existing one below it
+      const s = await StageKit.loadUpTo(save.stage);
+      save.stage = s.id; save.unlocked = Math.max(save.unlocked || 1, save.stage);
+    }
     applyStage(PROMO_MODE || M.view ? 1 : save.stage);
     applyLang(); newRun();
     if (M.view === 'models') { startViewer(); return; }
