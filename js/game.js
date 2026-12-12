@@ -200,7 +200,7 @@
   }
   function showStageBtn() {
     const b = $('stageBtn'); if (!b) return;
-    $('stageRow').classList.toggle('hide', (save.unlocked || 1) < 2);
+    $('stageRow').classList.toggle('hide', !DEBUG && (save.unlocked || 1) < 2);
     b.textContent = T().stage(STG.id, STG.name[lang]);
   }
   // timed stage events (banners, FREEZE, SPEED UP)
@@ -747,14 +747,16 @@
   [['offMinus', -20], ['offPlus', 20]].forEach(([id, d]) => $(id).addEventListener('pointerdown', (e) => { e.stopPropagation(); save.offset = Math.max(-200, Math.min(200, (save.offset || 0) + d)); store(); showOffset(); }));
   showOffset();
   $('playBtn').addEventListener('pointerdown', (e) => { e.stopPropagation(); startGame(); });
-  // title: pick any unlocked stage (the scenery changes behind the title right away)
-  // (stage files load on demand: an unlocked stage whose file is missing in this build wraps back to stage 1)
+  // title: step to the next existing unlocked stage (the scenery changes behind the title right away).
+  // Stage files load on demand and numbers can have gaps (e.g. 3, then 11): missing numbers are skipped,
+  // and after the last one it wraps back to stage 1. In debug mode (?debug=1) every existing stage counts as unlocked.
+  const stageLimit = () => (DEBUG ? 100 : (save.unlocked || 1));
   let stageBusy = false;
   $('stageBtn').addEventListener('pointerdown', async (e) => {
     e.stopPropagation(); if (G.st !== 'title' || stageBusy) return;
     stageBusy = true;
-    let n = save.stage % (save.unlocked || 1) + 1;
-    if (!(await StageKit.load(n))) n = 1;
+    let n = save.stage;
+    do { n = n % stageLimit() + 1; } while (n !== 1 && !(await StageKit.load(n)));
     stageBusy = false;
     if (G.st !== 'title') return;
     save.stage = n; store(); applyStage(save.stage); newRun(); Snd.play('card');

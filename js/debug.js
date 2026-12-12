@@ -5,7 +5,7 @@ window.NSBDebug = function (A) {
   try { st.chart = JSON.parse(localStorage.getItem(KEY) || '[]'); } catch (e) { /* ignore */ }
   const el = document.createElement('div');
   el.id = 'dbg';
-  el.style.cssText = 'position:fixed;left:6px;top:70px;z-index:99;width:230px;padding:8px;border-radius:8px;background:rgba(0,0,0,.82);color:#fff;font:12px/1.6 Meiryo,sans-serif;max-height:70vh;overflow:auto';
+  el.style.cssText = 'position:fixed;left:6px;top:70px;z-index:99;width:230px;padding:8px;border-radius:8px;background:rgba(0,0,0,.82);color:#fff;font:12px/1.6 Meiryo,sans-serif;max-height:70vh;overflow:auto;touch-action:pan-y'; // pan-y: the page turns touch scrolling off; the panel needs it
   const row = (h) => '<div style="display:flex;gap:4px;align-items:center;flex-wrap:wrap">' + h + '</div>';
   const slider = (id, label, min, max, step, v) => `<div>${label}: <b id="${id}V">${v}</b><input id="${id}" type="range" min="${min}" max="${max}" step="${step}" value="${v}" style="width:100%"></div>`;
   el.innerHTML = '<b>DEBUG</b> <button id="dHide">隠す</button><div id="dBody">'
