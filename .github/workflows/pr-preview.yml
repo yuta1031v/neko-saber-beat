@@ -1,0 +1,21 @@
+# When a PR is opened, updated, reopened or closed, ask pages.yml (on main) to rebuild the site,
+# so the PR's playable copy at /pr/<number>/ appears, updates or disappears.
+# This job checks out nothing and runs nothing from the PR.
+name: pr-preview
+
+on:
+  pull_request_target:
+    types: [opened, synchronize, reopened, closed]
+
+permissions:
+  actions: write
+
+jobs:
+  rebuild:
+    if: ${{ !github.event.pull_request.head.repo.fork }}
+    runs-on: ubuntu-latest
+    steps:
+      - name: Run pages.yml on main
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh workflow run pages.yml --repo "${{ github.repository }}" --ref main
