@@ -1,0 +1,23 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>NSB stage check</title>
+<style>
+  body { font: 12px/1.4 monospace; background: #111; color: #ddd; margin: 8px; }
+  iframe { width: 192px; height: 108px; border: 1px solid #333; display: block; margin: 4px 0; }
+  #st { color: #7ff; }
+  pre { white-space: pre-wrap; }
+</style>
+</head>
+<body>
+<!--
+  Stage check (docs/STAGE_POLICY.md): loads each stage in the real game (virtual time) and plays it through.
+  Normally run through scripts/golden/stagecheck.ps1; it can also be opened via serve.ps1:
+    http://localhost:8811/scripts/golden/stagecheck.html?stages=3,4
+-->
+<div id="st">running...</div>
+<pre id="out" data-status="running"></pre>
+<script src="stagecheck.js"></script>
+</body>
+</html>

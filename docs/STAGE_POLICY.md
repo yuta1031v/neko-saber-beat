@@ -26,7 +26,7 @@ stages/
   s002.js             ステージ2(氷の曲・氷テーマ・氷の犬を、このファイルで登録)
   s003.js …           1ステージ = 1ファイル
   _template.js        新しいステージのひな形(ゲームからは読み込まれない)
-scripts/golden/       挙動が変わっていないか比べるツールと基準データ
+scripts/golden/       golden.ps1(ステージ1・2の挙動が変わっていないか比べる)と stagecheck.ps1(ステージを自動プレイで確かめる)
 docs/STAGE_POLICY.md  この文書
 ```
 
@@ -191,9 +191,29 @@ docs/STAGE_POLICY.md  この文書
 
 ポートを分けると origin が別になり、localStorage(セーブ)が混ざりません。
 
+テスト用スクリプトのポートも分けます。
+
+| | golden.ps1 | stagecheck.ps1 |
+|---|---|---|
+| Claude | `-Port 8819`(標準) | `-Port 8817`(標準) |
+| Antigravity | `-Port 8818` | `-Port 8816` |
+
+**1ステージ = 1ブランチ = 1 PR**
+- ステージごとに、最新の main から新しいブランチを切ります(例:`claude/s003`、`antigravity/s011`)。
+- 前のステージの PR がマージされるのを待たずに、次のステージに取りかかって構いません。ステージは互いに独立したファイルなので、ブランチを main から切れば重なりません。
+- 次のステージのブランチは、前のステージのブランチからではなく、必ず main から切ります。
+
+**PR を出す前の確認(両方とも通ること)**
+1. `git pull --rebase origin main`
+2. ステージ確認テスト:`powershell -ExecutionPolicy Bypass -File scripts\golden\stagecheck.ps1 -Stage N`(1ステージ数秒〜十数秒)
+   - 実際のゲームを画面なしで起動し、ステージ N を自動プレイで最後まで流します。
+   - ファイルの文法、名前の決まり(`sNNN_`)、曲・背景・ボス・イベントの登録、譜面の範囲、全ノーツの判定、全イベントの発生、ゲーム内のエラーを確かめます。
+   - **ERROR** が1つでもあれば不合格です。**warn**(城の曲に戻る区間がある、完璧なプレイでもボスを倒せない等)は不合格ではありませんが、意図したものか PR に書きます。
+   - 自動プレイの間ボスは倒れないようにしてあり、曲の最後まで流します。「boss would be defeated at bar X」は、完璧なプレイなら何小節目で倒せるかの目安です。
+3. 基準データとの比較:`powershell -ExecutionPolicy Bypass -File scripts\golden\golden.ps1`(約2分半)。**GOLDEN OK** であること。
+
 **main へのマージ**
-- 1ステージ、または1つのエンジン変更ごとにマージします。
-- 手順は `git pull --rebase origin main` → 基準データとの比較 → マージ、です。
+- マージするのは yuta1031v だけです。Claude も Antigravity も、自分でマージしません。
 - ステージ1・2の基準データと一致しない変更は main に入れません。
 - 他者の担当ブロックのファイルは、たとえ1行でも編集しません。
 
