@@ -8,7 +8,7 @@
   const { seeded, picker, other } = rng;
 
   // ---- song + chart (stage 3)
-  const { kick, snare, hat, bass, pad, lead, chime, bell, riser, crash } = Snd.voices;
+  const { kick, snare, hat, bass, pad, lead, chime, bell, riser, crash, osc, env, mtof } = Snd.voices;
 
   // Mushroom Forest march: C - G - Am - F, 4-bar loop
   const MARCH_BASS = [36, 43, 45, 41];
@@ -17,8 +17,17 @@
   const XYLO_VERSE = [[72, 76, 79, 76], [79, 77, 74, 77], [76, 72, 69, 72], [77, 81, 84, 81]];
   // chorus xylophone (a different tune)
   const XYLO_CHORUS = [[79, 84, 79, 76], [74, 79, 83, 79], [72, 76, 79, 76], [77, 81, 84, 81]];
+  // chorus xylophone on the off beats 0.5 / 2.5 / 3.5, so every note in the chart has a melody note
+  const XYLO_OFF = [[81, 77, 77], [76, 81, 76], [74, 77, 77], [79, 83, 79]];
   // chorus horn countermelody: two half notes per bar
   const HORN = [[67, 64], [62, 67], [64, 69], [65, 69]];
+
+  // melody voice: the glassy chime plus a wooden triangle body, so it stays audible over the drums
+  function xylo(g, t, m, v, dec) {
+    chime(g, t, m, v * 1.8, dec);
+    const o = osc(g.ctx, 'triangle', mtof(m), t, t + dec + 0.05), e = env(g.ctx, t, 0.003, dec, 0.2 * v, 0.001);
+    o.connect(e); e.connect(g.music);
+  }
 
   Snd.registerSong('s003_song', (g, t0, sec, i) => {
     const SPB = Snd.SPB, BAR = Snd.BAR;
@@ -34,28 +43,29 @@
     switch (sec) {
       case 'intro':
         kick(g, t0, 0.8); kick(g, t0 + SPB * 2, 0.8);
-        bass(g, t0, root, BAR * 0.9, 0.6);
-        pad(g, t0, chord, BAR, 0.5);
-        chime(g, t0, XYLO_VERSE[k][0], 0.7, 0.35); chime(g, t0 + SPB * 2, XYLO_VERSE[k][2], 0.7, 0.35);
+        bass(g, t0, root, BAR * 0.9, 1.3);
+        pad(g, t0, chord, BAR, 1.2);
+        xylo(g, t0, XYLO_VERSE[k][0], 0.9, 0.35); xylo(g, t0 + SPB * 2, XYLO_VERSE[k][2], 0.9, 0.35);
         return true;
       case 'verse':
         march(0.9);
-        bass(g, t0, root, BAR * 0.9, 0.8);
-        pad(g, t0, chord, BAR, 0.45);
-        for (let b = 0; b < 4; b++) chime(g, t0 + b * SPB, XYLO_VERSE[k][b], 0.9, 0.3);
+        bass(g, t0, root, BAR * 0.9, 1.5);
+        pad(g, t0, chord, BAR, 1.1);
+        for (let b = 0; b < 4; b++) xylo(g, t0 + b * SPB, XYLO_VERSE[k][b], 1, 0.3);
         if (i === 3) roll();
         return true;
       case 'break':
-        pad(g, t0, chord.map((m) => m + 12), BAR, 0.9);
-        bell(g, t0, chord[0] + 12, 0.7, 0.9); bell(g, t0 + SPB * 2, chord[2] + 12, 0.6, 0.9);
+        pad(g, t0, chord.map((m) => m + 12), BAR, 2);
+        bell(g, t0, chord[0] + 12, 1.2, 0.9); bell(g, t0 + SPB * 2, chord[2] + 12, 1.1, 0.9);
         if (i === 1) riser(g, t0 + BAR / 2, BAR / 2, 0.6);
         return true;
       case 'chorus':
         march(1);
-        bass(g, t0, root, BAR * 0.9, 0.9);
-        pad(g, t0, chord, BAR, 0.5);
-        for (let b = 0; b < 4; b++) chime(g, t0 + b * SPB, XYLO_CHORUS[k][b], 1, 0.3);
-        lead(g, t0, HORN[k][0], SPB * 2 * 0.95, 0.45, 0.6); lead(g, t0 + SPB * 2, HORN[k][1], SPB * 2 * 0.95, 0.45, 0.6);
+        bass(g, t0, root, BAR * 0.9, 1.6);
+        pad(g, t0, chord, BAR, 1.2);
+        for (let b = 0; b < 4; b++) xylo(g, t0 + b * SPB, XYLO_CHORUS[k][b], 1, 0.3);
+        [0.5, 2.5, 3.5].forEach((b, n) => xylo(g, t0 + b * SPB, XYLO_OFF[k][n], 0.75, 0.2));
+        lead(g, t0, HORN[k][0], SPB * 2 * 0.95, 1, 0.6); lead(g, t0 + SPB * 2, HORN[k][1], SPB * 2 * 0.95, 1, 0.6);
         if (i === 0) crash(g, t0, 0.7);
         if (i === 3 || i === 7) roll();
         return true;
@@ -63,7 +73,7 @@
         kick(g, t0, 1); crash(g, t0, 1);
         pad(g, t0, [60, 64, 67, 72], BAR * 1.5, 1.1);
         bass(g, t0, 36, BAR * 1.5, 0.9);
-        [72, 76, 79, 84].forEach((m) => chime(g, t0, m, 0.9, 1.2));
+        [72, 76, 79, 84].forEach((m) => xylo(g, t0, m, 0.6, 1.2));
         bell(g, t0, 84, 0.9, 1.2);
         return true;
       default: return false;
