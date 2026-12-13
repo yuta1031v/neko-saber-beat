@@ -25,7 +25,7 @@
       tutDone: 'PERFECT!', battle: 'BATTLE START!', relicTitle: 'CHOOSE A RELIC!', relicGet: 'RELIC GET!', combo: 'COMBO', fever: 'FEVER!',
       clear: 'STAGE CLEAR!', song: 'SONG CLEAR!', rescued: 'PRINCESS RESCUED!', close: (p) => `BOSS HP ${p}% LEFT - SO CLOSE!`,
       stDmg: 'DAMAGE', stCombo: 'MAX COMBO', stCoin: 'COINS +', tree: (c) => `SKILL TREE  -  ${c} coins`,
-      hint: 'Spend coins, then fight again. Your next run hits WAY harder!', retry: 'FIGHT AGAIN', next: (l) => `NEXT BOSS LV.${l}`,
+      hint: 'Upgrades help a little. Fewer misses = WAY more damage!', retry: 'FIGHT AGAIN', next: (l) => `NEXT BOSS LV.${l}`,
       bossDown: 'BOSS DEFEATED!', help: 'HELP!', lv: 'Lv', max: 'MAX', promoTag: 'PARRY THE BEAT!',
       nextStage: (n, nm) => `GO TO STAGE ${n}: ${nm}`, stage: (n, nm) => `STAGE ${n}  ${nm}`,
       nextStar: (s) => `FIGHT \u2605${s}`, starClear: (s, tot) => `\u2605${s} CLEAR!  TOTAL \u2605${tot}`, crownGet: 'ALL \u26055 - CROWN GET!',
@@ -38,7 +38,7 @@
       tutDone: 'カンペキ！', battle: 'バトル開始！', relicTitle: 'レリックを1つ選べ！', relicGet: 'レリック獲得！', combo: 'COMBO', fever: 'FEVER!',
       clear: 'ステージクリア！', song: '曲クリア！', rescued: 'お姫様を救出！', close: (p) => `ボスHP残り ${p}%  あと少し！`,
       stDmg: 'ダメージ', stCombo: '最大コンボ', stCoin: '獲得コイン', tree: (c) => `スキルツリー  所持 ${c} コイン`,
-      hint: 'コインで強化して再挑戦！次の周回は火力ケタ違い！', retry: 'もう一度戦う', next: (l) => `次のボス LV.${l}`,
+      hint: 'コインで少し強化！ミスを減らすとダメージが大きく伸びる！', retry: 'もう一度戦う', next: (l) => `次のボス LV.${l}`,
       bossDown: 'ボス撃破！', help: 'たすけて！', lv: 'Lv', max: 'MAX', promoTag: 'ビートを弾き返せ！',
       nextStage: (n, nm) => `ステージ${n}「${nm}」へ`, stage: (n, nm) => `ステージ${n}  ${nm}`,
       nextStar: (s) => `\u2605${s} に挑戦`, starClear: (s, tot) => `\u2605${s} クリア！  合計\u2605${tot}`, crownGet: '\u26055 制覇！王冠ゲット！',
@@ -51,13 +51,15 @@
     { id: 'chain', en: ['CHAIN LIGHTNING', 'Every parry chains extra lightning!'], ja: ['チェインライトニング', '弾くたびに連鎖雷が走る！'] },
     { id: 'crit', en: ['CRIT x2 & COINS x2', 'Double crit chance and coins!'], ja: ['CRIT x2 & コイン x2', 'クリ率2倍＆コイン2倍！'] },
   ];
-  // max level of each upgrade (issue #33: star 5 is tuned for ATK5 / SPLIT3 / COIN3 / GUARD3)
+  // max level of each upgrade
   const LV_MAX = { atk: 5, split: 3, coin: 3, guard: 3 };
+  // skill first: upgrades are small (a maxed stage deals about 2x), a kept combo is worth far more
+  const UP_ATK = 1.1, UP_SPLIT = 1, UP_COIN = 0.5, UP_GUARD = 1; // per level
   const UPS = [
-    { id: 'atk', base: 2500, k: 2.3, en: ['ATK UP', 'Damage x1.6 per level'], ja: ['攻撃力UP', 'ダメージ x1.6 / Lv'] },
-    { id: 'split', base: 3000, k: 2.4, en: ['SPLIT+', 'Calico beam +2 splits'], ja: ['分裂強化', '三毛猫ビーム +2分裂'] },
-    { id: 'coin', base: 2000, k: 2.4, en: ['COIN x', 'Coins +100% per level'], ja: ['コイン倍率', 'コイン +100% / Lv'] },
-    { id: 'guard', base: 1800, k: 2.2, en: ['AUTO GUARD', 'Blocks 2 misses per song'], ja: ['オートガード', 'ミスを2回ガード / Lv'] },
+    { id: 'atk', base: 5000, k: 2.3, en: ['ATK UP', 'Damage x1.1 per level'], ja: ['攻撃力UP', 'ダメージ x1.1 / Lv'] },
+    { id: 'split', base: 6000, k: 2.4, en: ['SPLIT+', 'Calico beam +1 split'], ja: ['分裂強化', '三毛猫ビーム +1分裂'] },
+    { id: 'coin', base: 4000, k: 2.4, en: ['COIN x', 'Coins +50% per level'], ja: ['コイン倍率', 'コイン +50% / Lv'] },
+    { id: 'guard', base: 3600, k: 2.2, en: ['AUTO GUARD', 'Blocks 1 miss per level'], ja: ['オートガード', 'ミスを1回ガード / Lv'] },
   ];
   const SVG = {
     split: '<svg viewBox="0 0 40 40"><g stroke-linecap="round"><path d="M20 36 L8 6" stroke="#ffd23c" stroke-width="5"/><path d="M20 36 L20 4" stroke="#ffd23c" stroke-width="5"/><path d="M20 36 L32 6" stroke="#ffd23c" stroke-width="5"/><path d="M20 36 L8 6 M20 36 L20 4 M20 36 L32 6" stroke="#fff8c0" stroke-width="2"/></g><circle cx="20" cy="35" r="4" fill="#7ff6ff"/></svg>',
@@ -79,10 +81,11 @@
     { id: 'rainbow', need: 30, en: 'RAINBOW', ja: 'レインボー', rainbow: true },
   ];
 
-  // ------------------------------------------------------------------ save (issue #33: power and stars per stage)
-  /* nsb11_save_v3 = { v: 3, lang, offset, stage, unlocked, runs, totalStars, cosmetics: { skin },
-                       stages: { [id]: { star, clearedStar, coins, lv: { atk, split, coin, guard } } } }
-     Every stage starts at Lv.0 / star 1 with 0 coins and keeps its own progress. A v2 save (one global power level)
+  // ------------------------------------------------------------------ save (power and stars per stage, one coin wallet for all stages)
+  /* nsb11_save_v3 = { v: 3, lang, offset, stage, unlocked, runs, coins, totalStars, cosmetics: { skin },
+                       stages: { [id]: { star, clearedStar, lv: { atk, split, coin, guard } } } }
+     Every stage starts at Lv.0 / star 1 and keeps its own upgrades and stars; coins are shared by all stages.
+     (Older v3 saves kept coins per stage: stageSave moves them into the wallet once and drops the field.) A v2 save (one global power level)
      is read once: language, timing, the current stage and the unlocked stages carry over (stages below `unlocked`
      count as star 1 cleared); its upgrades and coins do not (the old v2 entry is left in place). */
   const DBG_SAVE = new URLSearchParams(location.search).get('debug') === '1';
@@ -91,16 +94,16 @@
   const PROMO_MODE = M.autopro || M.shot || M.cover || M.cap;
   const DEBUG = new URLSearchParams(location.search).get('debug') === '1' && !PROMO_MODE;
   const LV0 = () => ({ atk: 0, split: 0, coin: 0, guard: 0 });
-  let save = { v: 3, lang: 'en', offset: 0, stage: 1, unlocked: 1, runs: 0, totalStars: 0, cosmetics: { skin: 'default' }, stages: {} };
+  let save = { v: 3, lang: 'en', offset: 0, stage: 1, unlocked: 1, runs: 0, coins: 0, totalStars: 0, cosmetics: { skin: 'default' }, stages: {} };
   function stageSave(id) {
     const k = String(id);
     let s = save.stages[k];
-    if (!s || typeof s !== 'object') s = save.stages[k] = { star: 1, clearedStar: 0, coins: 0, lv: LV0() };
+    if (!s || typeof s !== 'object') s = save.stages[k] = { star: 1, clearedStar: 0, lv: LV0() };
     s.lv = Object.assign(LV0(), s.lv);
     Object.keys(LV_MAX).forEach((u) => { s.lv[u] = Math.max(0, Math.min(LV_MAX[u], s.lv[u] | 0)); });
     s.clearedStar = Math.max(0, Math.min(5, s.clearedStar | 0));
     s.star = Math.max(1, Math.min(5, s.star | 0 || 1));
-    s.coins = Math.max(0, +s.coins || 0);
+    if (s.coins !== undefined) { save.coins += Math.max(0, +s.coins || 0); delete s.coins; }
     return s;
   }
   const recountStars = () => { save.totalStars = Object.keys(save.stages).reduce((a, k) => a + (save.stages[k].clearedStar || 0), 0); };
@@ -119,6 +122,7 @@
   }
   save.stages = save.stages && typeof save.stages === 'object' ? save.stages : {};
   save.cosmetics = Object.assign({ skin: 'default' }, save.cosmetics);
+  save.coins = Math.max(0, +save.coins || 0);
   Object.keys(save.stages).forEach((k) => stageSave(k));
   recountStars();
   let P = stageSave(1); // progress of the stage on screen (set by applyStage)
@@ -139,8 +143,9 @@
      chart, so stages with 140 or 348 notes feel the same. Per note: base 2675 x random 0.9-1.12 (mean 1.01) x fever
      (1x, then x2 every 10 combo up to 64x) x the lane's hit with its expected crits (crit x2.5):
      left bolt 1.0 + 2 chain arcs x 0.35 (crit 12%), centre laser 1.6 (crit 37%), right 3 split beams x 0.55 (crit 12%). */
-  // ★1 = the pre-#33 strength (falls on the first try), ★3 = the #33 ★1 (about 3 tries with upgrades)
-  const STAR_HP = [0, 0.07, 0.8, 1.8, 3.2, 5.2];
+  // A miss resets the fever, so the stars are steps of accuracy: ★1 falls on the first try even with a dozen misses,
+  // ★3 needs about 5 misses or fewer, ★4 a few, ★5 a near full combo plus some upgrades (a Lv.0 full combo deals about 1.5)
+  const STAR_HP = [0, 0.03, 0.1, 0.4, 1.0, 1.8];
   const LANE_EV = [1.7 * 1.18, 1.6 * 1.555, 1.65 * 1.18];
   const _base = new WeakMap();
   function baseFC(def) {
@@ -155,7 +160,7 @@
   }
   const bossHPFor = (def, star) => Math.round(baseFC(def) * STAR_HP[star] / 10) * 10;
   // upgrade costs scale with the stage too: 1 unit = the coins of a Lv.0 full combo (coins = damage / 412),
-  // so the first ATK costs half a good run on every stage (the star 3 boss falls on about the 3rd try)
+  // so the first ATK costs one full combo run on every stage
   const nice = (x) => { const m = Math.pow(10, Math.max(0, Math.floor(Math.log10(Math.max(1, x))) - 1)); return Math.max(50, Math.round(x / m) * m); };
   const upCost = (u) => nice(baseFC(STG) / 412 * u.base / 5000 * Math.pow(u.k, P.lv[u.id]));
   const bossLabel = () => STG.bossName + (PROMO_MODE ? ' LV.5' : ' \u2605' + P.star);
@@ -200,7 +205,7 @@
   const BOSS_S = 2.45;
 
   function newRun() {
-    G.run = { dmg: 0, coins: 0, maxCombo: 0, relics: [], guards: P.lv.guard * 2, hits: 0 };
+    G.run = { dmg: 0, coins: 0, maxCombo: 0, relics: [], guards: P.lv.guard * UP_GUARD, hits: 0 };
     G.lockT = [0, 0, 0]; G.combo = 0; G.fever = 1; G.bossMaxHP = PROMO_MODE ? bossMax(5) : bossHPFor(STG, P.star); G.bossHP = G.bossMaxHP; G.hpShown = G.hpTrail = 1;
     G.relicShown = false; G.relicPicked = false; G.vic = null; G.victoryBar = null; G.notes = [];
     document.querySelectorAll('#relics .slot').forEach((s) => { s.className = 'slot'; s.innerHTML = ''; });
@@ -265,7 +270,7 @@
   function applyStage(n) {
     const next = StageKit.get(n) || StageKit.get(1);
     const oldBar = BAR;
-    STG = next; P = stageSave(STG.id); G.coinShown = P.coins;
+    STG = next; P = stageSave(STG.id); G.coinShown = save.coins;
     Snd.setTempo(STG.bpm); Snd.song = STG.song;
     SPB = Snd.SPB; BAR = Snd.BAR; APP = STG.app;
     // keep the music clock continuous: the next bar to schedule starts where the last scheduled one ended
@@ -531,7 +536,7 @@
       Snd.play('laser');
       setTimeout0(0.04, () => damage(1.6, lane, target, true));
     } else {
-      splitBeams(ring, target, 3 + 2 * P.lv.split, 0.55, lane);
+      splitBeams(ring, target, 3 + UP_SPLIT * P.lv.split, 0.55, lane);
     }
     if (relic('split') && p.effect !== 'split') splitBeams(ring, target, 3, 0.45, lane);
     if (relic('chain')) setTimeout0(0.12, () => chainArcs(target, 3, 0.4));
@@ -568,7 +573,7 @@
     const relic = (id) => G.run.relics.includes(id);
     let critCh = 0.12 + (critBias ? 0.25 : 0); if (relic('crit')) critCh *= 2;
     const crit = G.promo ? (critBias && FX.rand() < 0.75) : FX.rand() < critCh;
-    const atk = Math.pow(1.6, P.lv.atk);
+    const atk = Math.pow(UP_ATK, P.lv.atk);
     let dmg = (G.promo || G.cover ? 120 : 2675) * atk * G.fever * mult * FX.rr(0.9, 1.12) * (crit ? 2.5 : 1);
     dmg = Math.max(1, Math.round(dmg / 10) * 10);
     if (G.st === 'tutorial') dmg = Math.round(dmg * 0.2);
@@ -586,9 +591,9 @@
     bk.sum += dmg; bk.crit = bk.crit || crit;
     Snd.play('bossHit');
     // coins & gems
-    const coinMult = (1 + P.lv.coin) * (relic('crit') ? 2 : 1);
+    const coinMult = (1 + UP_COIN * P.lv.coin) * (relic('crit') ? 2 : 1);
     const coins = Math.max(1, Math.round(dmg / 412 * coinMult));
-    G.run.coins += coins; P.coins += coins;
+    G.run.coins += coins; save.coins += coins;
     const bp = toScreen(new V3(0.6, 3.6 + BY, BZ + 1));
     FX2D.coinsBurst(bp.x + U() * 6, bp.y, Math.min(9, 2 + Math.floor(Math.log2(1 + coins / 60))), 0.3);
     $('bossBar').classList.remove('hit'); void $('bossBar').offsetWidth; $('bossBar').classList.add('hit');
@@ -781,16 +786,16 @@
     return G.lastKilled ? (nx ? T().nextStage(nx.id, nx.name[lang]) : T().nextStar(P.star)) : T().retry;
   }
   function renderTree() {
-    $('treeTitle').textContent = T().tree(fmt(P.coins));
+    $('treeTitle').textContent = T().tree(fmt(save.coins));
     const tr = $('tree'); tr.innerHTML = '';
     UPS.forEach((u) => {
-      const lv = P.lv[u.id], maxed = lv >= LV_MAX[u.id], cost = upCost(u), can = !maxed && P.coins >= cost;
+      const lv = P.lv[u.id], maxed = lv >= LV_MAX[u.id], cost = upCost(u), can = !maxed && save.coins >= cost;
       const d = document.createElement('div'); d.className = 'up ' + (can ? 'can' : 'no');
       d.innerHTML = `<div class="ico">${SVG[u.id]}</div><div class="tx"><b>${u[lang][0]}  ${T().lv}${lv}</b><i>${u[lang][1]}</i><em>${maxed ? T().max : fmt(cost)}</em></div>`;
       d.addEventListener('pointerdown', (e) => {
         e.stopPropagation();
         if (!can) return;
-        P.coins -= cost; P.lv[u.id]++; store(); Snd.play('buy'); renderTree();
+        save.coins -= cost; P.lv[u.id]++; store(); Snd.play('buy'); renderTree();
         const nd = Array.from(document.querySelectorAll('#tree .up'))[UPS.indexOf(u)]; if (nd) nd.classList.add('bought');
       });
       tr.appendChild(d);
@@ -923,7 +928,7 @@
   }
   function startPromo() {
     G.promo = true; G.st = 'battle'; newRun(); FX.reseed(42); G.combo = 12; updateFever(true);
-    P.coins = 8240; G.coinShown = 8240;
+    save.coins = 8240; G.coinShown = 8240;
     G.notes = promoChart(); G.introT = 0;
     startMusic();
     $('hud').classList.remove('hide'); $('pads').classList.remove('hide'); $('hud').style.opacity = 0;
@@ -1011,7 +1016,7 @@
     G.hpShown += (hp - G.hpShown) * Math.min(1, dt * 14); G.hpTrail += (G.hpShown - G.hpTrail) * Math.min(1, dt * 2.2);
     $('bossFill').style.transform = `scaleX(${G.hpShown})`; $('bossTrail').style.transform = `scaleX(${Math.max(G.hpShown, G.hpTrail)})`;
     $('bossPct').textContent = Math.ceil(hp * 100) + '%';
-    const tgt = P.coins; G.coinShown += (tgt - G.coinShown) * Math.min(1, dt * 5); if (Math.abs(tgt - G.coinShown) < 1) G.coinShown = tgt;
+    const tgt = save.coins; G.coinShown += (tgt - G.coinShown) * Math.min(1, dt * 5); if (Math.abs(tgt - G.coinShown) < 1) G.coinShown = tgt;
     const cs = Math.round(G.coinShown); if (cs !== lastHudCoins) { lastHudCoins = cs; $('coinVal').textContent = fmt(cs); }
     if (bannerUntil && G.t > bannerUntil) { bannerUntil = 0; $('banner').classList.add('hide'); }
     const ci = document.querySelector('.coin-ico').getBoundingClientRect();
@@ -1148,10 +1153,10 @@
       setStar: (n) => { P.star = Math.max(1, Math.min(5, n | 0)); store(); newRun(); showStageBtn(); },
       getStar: () => P.star,
       setNoKill: (v) => { G.noKill = !!v; },
-      // this stage's "strength" back to a fresh start: upgrades, coins, star 1 (keeps its cleared stars, other stages,
+      // this stage's "strength" back to a fresh start: upgrades, star 1 and the shared coins (keeps its cleared stars, other stages,
       // language, timing offset, unlocked stages)
       resetPower: () => {
-        P.lv = LV0(); P.coins = 0; P.star = 1; store();
+        P.lv = LV0(); save.coins = 0; P.star = 1; store();
         G.coinShown = 0;
       },
       // back to the title screen from anywhere (battle, tutorial, relic pick, result)
