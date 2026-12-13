@@ -167,7 +167,6 @@
       seq.forEach(([bt, lane], j) => {
         if (b < 4 && j % 2) return;
         const extra = b >= 22 && j === 3 && b % 4 === 3 ? { kind: 'feint', from: (lane + 1) % 3 } : {};
-        if (fast) extra.app = 1.08;
         add(b, bt, lane, extra);
         if (b >= 14 && j === 0 && b % 2 === 0) add(b, bt, (lane + 2) % 3);
         if (fast && j === 4 && b % 2 === 1) add(b, bt, (lane + 1) % 3);
